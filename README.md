@@ -4,15 +4,40 @@ A preparation website for the CMAT, the management entrance test in Nepal. Built
 
 > Status: in development. This is not an official Tribhuvan University site.
 
-## Run it
+## Why this exists
+
+Reading notes is not the same as sitting a paper. Practice helps most when it looks like the real thing and shows you where you lose marks. CMAT Prep is being built to do both.
+
+## Features
+
+- A sample test with a candidate card and an OMR-style answer sheet
+- Marking, with results by category and your weakest one pointed out
+- A guest desk that keeps your sheets in your own browser
+- A question format with a checker, so questions can be reviewed before they go live
+
+## Install
+
+You need Git and a current LTS release of [Node.js](https://nodejs.org/).
 
 ```
-cd web
+git clone https://github.com/rajaneeshacharya321/cmat-prep.git
+cd cmat-prep/web
 npm install
 npm run dev
 ```
 
+Then open <http://localhost:3000>.
+
 Checks: `npm run lint`, `npm run typecheck`, `npm test` and `npm run content:check`.
+
+## How to use
+
+1. Open <http://localhost:3000/sample> for the sample test.
+2. Mark your answers on the answer sheet.
+3. Hand in the sheet to have it checked.
+4. Read your results by category and work on the weakest one.
+
+Accounts are not open yet, so both sign-in buttons open the guest desk.
 
 ## Layout
 

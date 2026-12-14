@@ -1,0 +1,28 @@
+{
+  "id": "QA-0002",
+  "type": "numeric",
+  "section": "quantitative",
+  "topic": "time-and-work",
+  "language": "en",
+  "source": { "kind": "original" },
+  "status": "draft",
+  "author": "Claude Sonnet 5.5 (draft)",
+  "reviewer": null,
+  "reviewed_on": null,
+  "difficulty": 2,
+  "target_time_sec": 75,
+  "stem": "A can finish a piece of work in 12 days and B can finish the same work in 18 days. Working together, in how many days will they finish it?",
+  "answer": 7.2,
+  "tolerance": 0.01,
+  "unit": "days",
+  "explanation": {
+    "answer_line": "They finish the work in 7.2 days.",
+    "method": [
+      "In one day A does 1/12 of the work and B does 1/18.",
+      "Together they do 1/12 + 1/18 = 5/36 of the work in one day.",
+      "Days needed = 36/5 = 7.2."
+    ],
+    "shortcut": "For two workers: (12 x 18) / (12 + 18) = 216 / 30 = 7.2.",
+    "trap": "Averaging the two times and halving gives 7.5. Rates add; times do not."
+  }
+}

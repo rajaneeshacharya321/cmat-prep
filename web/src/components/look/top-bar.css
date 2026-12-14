@@ -1,0 +1,97 @@
+/* The top half of the L (D-047), in the rail's --nav-* colours. The selectors
+   are longer than home.css and entry.css on purpose, so they always win. */
+.home header.hd {
+  background: var(--nav-bg);
+  color: var(--nav-ink);
+  border-bottom: 1px solid var(--nav-line);
+}
+
+.home .hd .logo {
+  color: var(--nav-ink);
+}
+
+.home .hd .nav {
+  gap: 4px;
+}
+
+.home .hd .nav button {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  color: var(--nav-dim);
+}
+
+.home .hd .nav button:hover,
+.home .hd .nav button:focus-visible {
+  background: rgb(255 253 247 / 10%);
+  color: var(--nav-ink);
+}
+
+.home .hd .nav button::after {
+  display: none;
+}
+
+.home .hd .nav .desk,
+.home .hd .nav .go {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  color: #1d1b18;
+  text-decoration: none;
+}
+
+.home .hd .nav .desk {
+  background: var(--nav-ink);
+}
+
+.home .hd .nav .go {
+  background: var(--nav-hi);
+}
+
+.home .hd .sound {
+  border-color: var(--nav-dim);
+  color: var(--nav-ink);
+}
+
+.home .hd .hd-end .signin {
+  border-color: var(--nav-ink);
+  color: var(--nav-ink);
+}
+
+.home .hd .hd-end .signin:hover {
+  background: var(--nav-ink);
+  color: #1d1b18;
+}
+
+.home .hd :focus-visible {
+  outline-color: var(--nav-hi);
+}
+
+/* room above the sheet for what sticks out of it: the splash and the stamp */
+.home main.mn {
+  padding-top: 44px;
+}
+
+@media (min-width: 1100px) {
+  .home header.hd {
+    position: sticky;
+    top: 0;
+    z-index: 8; /* with the rail, under the scan dimmer (9) */
+    flex-wrap: nowrap;
+    box-sizing: border-box;
+    height: 64px;
+    padding-block: 0;
+  }
+
+  /* the rail has these, so the bar does not repeat them */
+  .home .hd .nav button,
+  .home .hd .nav .desk {
+    display: none;
+  }
+
+  .home .mn .sheet {
+    scroll-margin-top: 80px;
+  }
+}

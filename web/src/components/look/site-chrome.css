@@ -1,0 +1,262 @@
+/* The top bar of every page but the home page (D-049): the home page's dark bar
+   in the --nav-* colours of side-rail.css. In test mode it holds only a Menu
+   button and Exit test, and the rail is a menu that opens over the page. */
+.tb {
+  position: sticky;
+  top: 0;
+  z-index: 8; /* with the rail, under the scan dimmer (9) */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  box-sizing: border-box;
+  min-height: 64px;
+  padding: 8px clamp(12px, 3vw, 32px);
+  background: var(--nav-bg);
+  border-bottom: 1px solid var(--nav-line);
+  color: var(--nav-ink);
+  font:
+    700 14px/1.2 var(--font-space-mono),
+    ui-monospace,
+    Menlo,
+    monospace;
+}
+
+.tb svg {
+  width: 20px;
+  height: 20px;
+}
+
+.tb .logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--nav-ink);
+  font:
+    800 27px/1 var(--font-bricolage),
+    "Arial Black",
+    system-ui,
+    sans-serif;
+  text-decoration: none;
+}
+
+.tb .logo svg {
+  width: 40px;
+  height: 40px;
+}
+
+.tb .logo em {
+  font:
+    700 32px/1 var(--font-caveat),
+    "Segoe Print",
+    cursive;
+  rotate: -7deg;
+}
+
+.tb :focus-visible {
+  outline: 2px solid var(--nav-hi);
+  outline-offset: 2px;
+}
+
+.tb-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tb .tb-link,
+.tb .tb-signin,
+.tb .tb-menu,
+.tb .tb-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--nav-dim);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.tb .tb-link:hover,
+.tb .tb-menu:hover {
+  background: rgb(255 253 247 / 10%);
+  color: var(--nav-ink);
+}
+
+.tb .tb-link[aria-current="page"] {
+  background: rgb(255 253 247 / 16%);
+  color: var(--nav-ink);
+}
+
+.tb .tb-desk {
+  background: var(--nav-ink);
+  color: #1d1b18;
+}
+
+.tb .tb-desk:hover,
+.tb .tb-desk[aria-current="page"] {
+  background: var(--nav-hi);
+  color: #1d1b18;
+}
+
+.tb .tb-signin {
+  margin-left: auto;
+  padding: 0 18px;
+  border: 1px solid var(--nav-ink);
+  border-radius: 999px;
+  color: var(--nav-ink);
+}
+
+.tb .tb-signin:hover {
+  background: var(--nav-ink);
+  color: #1d1b18;
+}
+
+.tb .tb-menu {
+  border: 1px solid var(--nav-dim);
+  color: var(--nav-ink);
+}
+
+.tb .tb-exit {
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--nav-hi);
+  color: #1d1b18;
+}
+
+.tb .tb-exit:hover {
+  background: var(--nav-ink);
+}
+
+/* the test's tools sit in the bar; the variables stand in for those of .ex */
+.tb .tb-tools {
+  --ink: var(--nav-dim);
+  --paper: #fffdf7;
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.tb .tb-tools > span {
+  margin-right: auto;
+  color: var(--nav-dim);
+}
+
+.tb .tb-tools button,
+.tb .tb-tools summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--nav-dim);
+  border-radius: 999px;
+  background: none;
+  color: var(--nav-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tb .tb-tools .sound {
+  width: 40px;
+  padding: 0;
+}
+
+.tb .tb-tools b {
+  min-width: 4.2em;
+  color: var(--nav-hi);
+  font-size: 1.4rem;
+  text-align: right;
+}
+
+.tb .tb-tools b[data-low="true"] {
+  color: #ff7a6b;
+}
+
+@media (max-width: 1099px) {
+  .tb .tb-tools > span {
+    display: none;
+  }
+}
+
+/* the page under the bar fills what is left of the screen */
+.tb ~ main {
+  min-height: calc(100vh - 64px);
+}
+
+/* from 1100 px the rail carries the links, as on the home page */
+@media (min-width: 1100px) {
+  .tb[data-mode="page"] .tb-links {
+    display: none;
+  }
+
+  .rail[data-mode="page"] ~ main {
+    padding-left: 112px;
+  }
+}
+
+/* test mode: the rail is a menu, shut until the Menu button opens it, at any width */
+.rail[data-mode="test"] {
+  display: none;
+}
+
+.rail[data-mode="test"][data-open="true"] {
+  position: fixed;
+  z-index: 8;
+  top: 64px;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 128px;
+  padding: 14px 8px;
+  overflow-y: auto;
+  background: var(--nav-bg);
+  border-right: 1px solid var(--nav-line);
+  box-shadow: 18px 0 40px -14px rgb(0 0 0 / 55%);
+  color: var(--nav-ink);
+  font:
+    700 12px/1.2 var(--font-space-mono),
+    ui-monospace,
+    Menlo,
+    monospace;
+}
+
+.rail .rail-exit {
+  background: var(--nav-hi);
+  color: #1d1b18;
+}
+
+.rail .rail-exit:hover,
+.rail .rail-exit:focus-visible {
+  background: var(--nav-ink);
+  color: #1d1b18;
+}
+
+.rail .rail-note {
+  margin: 8px 4px 0;
+  color: var(--nav-dim);
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+@media print {
+  .tb,
+  .rail {
+    display: none !important;
+  }
+
+  .rail[data-mode] ~ main {
+    padding-left: 0 !important;
+  }
+}

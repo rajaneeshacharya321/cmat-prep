@@ -1,0 +1,218 @@
+/* The door (D-045): the one way in on the home page. A narrow screen gets a
+   slim strip above the sheet, a wide one a tall ticket pinned beside it. */
+
+/* the strip: the sample test and Sign in, the rest waits for the ticket */
+.home .gate {
+  width: 100%;
+  margin: 0 0 18px;
+}
+.home .gate-card {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 64px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #fff3cf;
+  color: var(--gr);
+  box-shadow: 0 14px 24px -14px rgb(0 0 0 / 55%);
+  transform: rotate(0.4deg);
+}
+.home .gate-card :focus-visible {
+  outline-color: var(--gr);
+}
+.home .gate-main,
+.home .gate-hand,
+.home .gate-fine {
+  display: none;
+}
+.home .gate-stub {
+  display: contents;
+}
+.home .gate-go {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 3px solid var(--gr);
+  border-radius: 10px;
+  background: var(--gr);
+  color: var(--paper);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  box-shadow: 3px 3px 0 var(--print);
+  transition:
+    transform 0.1s,
+    box-shadow 0.1s;
+}
+.home .gate-go:hover {
+  transform: translate(-2px, -2px);
+}
+.home .gate-go:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--print);
+}
+.home .gate-card .gate-go:focus-visible {
+  outline: 3px solid var(--print);
+  outline-offset: 3px;
+}
+.home .gate-quick {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 2px solid var(--gr);
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.home .gate-quick:hover {
+  background: var(--gr);
+  color: var(--paper);
+}
+
+/* the welcome line (D-037) has no card of its own inside the door */
+.home .gate .welcome {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  box-shadow: none;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* a returning visitor on a narrow screen: the welcome line and the way back to
+   the desk take the whole strip (the other buttons are in the header) */
+@media not all and (min-width: 1320px) {
+  .home .gate-card:has(.welcome) .gate-stub,
+  .home .gate-card:has(.welcome) .gate-quick,
+  .home
+    .gate-card:has(.welcome)
+    :is(.gate-title, .gate-sub, .gbtn, .gate-email) {
+    display: none;
+  }
+  .home .gate-card:has(.welcome) .gate-main {
+    display: block;
+    flex: 1;
+  }
+}
+
+/* the ticket: 760 px of sheet, 28 px of gap and 232 px of ticket need 1320 px.
+   It sits right of the stage, so the sheet stays centred for the scan camera,
+   and it stays in view while the visitor scrolls the long sheet. */
+@media (min-width: 1320px) {
+  .home .gate {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(100% + 28px);
+    width: 232px;
+    margin: 0;
+    pointer-events: none;
+  }
+  .home .gate-card {
+    position: sticky;
+    top: 24px;
+    display: block;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+    pointer-events: auto;
+    transform: rotate(1.2deg);
+  }
+  .home .gate-main {
+    display: block;
+    padding: 18px 18px 16px;
+  }
+  .home .gate-title {
+    margin: 0;
+    font: 800 26px/1.1 var(--f-display);
+  }
+  .home .gate-sub {
+    margin: 6px 0 12px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .home .gate-email {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    font-size: 13px;
+    font-weight: 700;
+    text-underline-offset: 3px;
+  }
+  .home .gate .welcome {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    margin: 0 0 14px;
+    padding-bottom: 14px;
+    border-bottom: 2px solid rgb(0 0 0 / 12%);
+  }
+  .home .gate .welcome a {
+    justify-content: center;
+  }
+  .home .gate-stub {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 16px 18px 18px;
+    border-top: 3px dotted var(--print);
+    text-align: center;
+  }
+  /* the two notches where the stub tears off */
+  .home .gate-stub::before,
+  .home .gate-stub::after {
+    content: "";
+    position: absolute;
+    top: -12px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--desk);
+  }
+  .home .gate-stub::before {
+    left: -10px;
+  }
+  .home .gate-stub::after {
+    right: -10px;
+  }
+  .home .gate-hand,
+  .home .gate-fine {
+    display: block;
+    margin: 0;
+  }
+  .home .gate-hand {
+    color: var(--pen);
+    font: 700 26px/1 var(--f-hand);
+    transform: rotate(-3deg);
+  }
+  .home .gate-fine {
+    font-size: 12px;
+    opacity: 0.75;
+  }
+  .home .gate-go {
+    flex: none;
+    align-self: stretch;
+    min-height: 48px;
+    font-size: 14px;
+  }
+  .home .gate-quick {
+    display: none;
+  }
+}

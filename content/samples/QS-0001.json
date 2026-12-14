@@ -1,0 +1,65 @@
+{
+  "id": "QS-0001",
+  "type": "passage_set",
+  "section": "verbal",
+  "topic": "reading-comprehension",
+  "language": "en",
+  "source": { "kind": "original" },
+  "status": "draft",
+  "author": "Claude Sonnet 5.5 (draft)",
+  "reviewer": null,
+  "reviewed_on": null,
+  "passage": "Many towns in the hills of Nepal depend on a single road for their supplies. When a landslide blocks it, the price of rice, salt and cooking oil can rise within a few days. Some local governments now keep emergency stocks in small warehouses along the route. The stocks are not large, but they give traders time to find another way to bring goods before families go short.",
+  "questions": [
+    {
+      "id": "QA-0005",
+      "difficulty": 2,
+      "target_time_sec": 45,
+      "stem": "According to the passage, why can prices rise within a few days of a landslide?",
+      "options": [
+        { "key": "A", "text": "Traders have to pay to repair the road." },
+        { "key": "B", "text": "The road that carries supplies to the town is blocked." },
+        { "key": "C", "text": "Local governments sell their stocks at higher prices." },
+        { "key": "D", "text": "Families start buying more goods than they need." }
+      ],
+      "answer": "B",
+      "explanation": {
+        "answer_line": "Prices rise because the single supply road is blocked.",
+        "method": [
+          "Find the sentence about landslides.",
+          "It links the blocked road to rising prices."
+        ],
+        "why_not": {
+          "A": "The passage never says that traders repair the road.",
+          "C": "Nothing says the stocks are sold at higher prices.",
+          "D": "Panic buying is not mentioned."
+        }
+      }
+    },
+    {
+      "id": "QA-0006",
+      "difficulty": 3,
+      "target_time_sec": 45,
+      "stem": "What is the purpose of the emergency stocks described in the passage?",
+      "options": [
+        { "key": "A", "text": "To replace the single road with a new one." },
+        { "key": "B", "text": "To lower the everyday price of rice, salt and cooking oil." },
+        { "key": "C", "text": "To feed every family in the town for a year." },
+        { "key": "D", "text": "To give traders time to find another way to bring goods." }
+      ],
+      "answer": "D",
+      "explanation": {
+        "answer_line": "The stocks give traders time to find another way.",
+        "method": [
+          "The last sentence says the stocks are not large.",
+          "It then says they give traders time before families go short."
+        ],
+        "why_not": {
+          "A": "The warehouses sit along the route; they do not replace the road.",
+          "B": "The passage never says the stocks lower everyday prices.",
+          "C": "Stocks that are 'not large' cannot feed everyone for a year."
+        }
+      }
+    }
+  ]
+}

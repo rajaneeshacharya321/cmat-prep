@@ -1,0 +1,2 @@
+# One line-ending style everywhere, so Prettier, CI and Windows checkouts agree
+* text=auto eol=lf

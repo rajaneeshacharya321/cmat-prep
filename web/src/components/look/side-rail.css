@@ -1,0 +1,151 @@
+/* The nav (D-047): a plain dark top bar and a plain dark side rail, one L.
+   The colours are fixed, so both stay easy to read on the light desk (orange)
+   and on the dark one (brown). Every rule starts with .rail so the page's own
+   link colour (.home a) can not win. */
+:root {
+  --nav-bg: #1d120c;
+  --nav-line: rgb(255 253 247 / 16%);
+  --nav-ink: #fffdf7;
+  --nav-dim: rgb(255 253 247 / 78%);
+  --nav-hi: #ffe98a;
+}
+
+.rail {
+  display: none;
+}
+
+@media (min-width: 1100px) {
+  .rail {
+    position: fixed;
+    z-index: 8; /* under the scan dimmer (9): the show covers it */
+    top: 64px;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 96px;
+    padding: 14px 8px;
+    overflow-y: auto;
+    background: var(--nav-bg);
+    border-right: 1px solid var(--nav-line);
+    color: var(--nav-ink);
+    font:
+      700 12px/1.2 var(--font-space-mono),
+      ui-monospace,
+      Menlo,
+      monospace;
+  }
+}
+
+.rail .rail-item {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 10px 4px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--nav-dim);
+  font: inherit;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.rail .rail-item svg {
+  width: 24px;
+  height: 24px;
+}
+
+.rail .rail-item:hover,
+.rail .rail-item:focus-visible {
+  background: rgb(255 253 247 / 10%);
+  color: var(--nav-ink);
+}
+
+.rail .rail-item:focus-visible {
+  outline: 2px solid var(--nav-hi);
+  outline-offset: 2px;
+}
+
+/* the page you are on: a lighter tile and a yellow marker on the rail's edge */
+.rail .rail-item[aria-current="page"] {
+  background: rgb(255 253 247 / 16%);
+  color: var(--nav-ink);
+}
+
+.rail .rail-item[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: -8px;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: var(--nav-hi);
+}
+
+/* Your desk: the one filled item, the way into the dashboard */
+.rail .rail-desk {
+  margin-bottom: 4px;
+  background: var(--nav-ink);
+  color: #1d1b18;
+}
+
+.rail .rail-desk:hover,
+.rail .rail-desk:focus-visible,
+.rail .rail-desk[aria-current="page"] {
+  background: var(--nav-hi);
+  color: #1d1b18;
+}
+
+.rail .rail-desk[aria-current="page"]::before {
+  display: none;
+}
+
+.rail .rail-rule {
+  width: 40px;
+  margin: 6px auto;
+  border: 0;
+  border-top: 1px solid var(--nav-line);
+}
+
+/* pages that do not exist yet: dimmer, with a small label */
+.rail .later {
+  color: rgb(255 253 247 / 62%);
+}
+
+.rail span.later {
+  cursor: default;
+}
+
+.rail span.later:hover {
+  background: none;
+  color: rgb(255 253 247 / 62%);
+}
+
+.rail .later small {
+  padding: 1px 7px;
+  border: 1px solid var(--nav-line);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* a short window: tighter items, no small labels */
+@media (min-width: 1100px) and (max-height: 760px) {
+  .rail .rail-item {
+    gap: 4px;
+    padding: 8px 4px;
+  }
+
+  .rail .later small {
+    display: none;
+  }
+}

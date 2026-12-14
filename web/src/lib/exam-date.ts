@@ -1,0 +1,85 @@
+// The student's own exam date, kept in this browser (T-136). It is what they
+// typed, never an official TU date.
+
+export const EXAM_DATE_KEY = "cmat-exam-date";
+
+// Which calendar the student typed it in last: the boxes open in that one.
+export type Calendar = "bs" | "ad";
+
+const CALENDAR_KEY = "cmat-calendar";
+
+export function readCalendar(): Calendar {
+  try {
+    return localStorage.getItem(CALENDAR_KEY) === "ad" ? "ad" : "bs";
+  } catch {
+    return "bs";
+  }
+}
+
+export function saveCalendar(calendar: Calendar) {
+  try {
+    localStorage.setItem(CALENDAR_KEY, calendar);
+  } catch {
+    // Storage is blocked: BS is offered first again.
+  }
+}
+
+// Midnight (local time) of a "YYYY-MM-DD" day, or null when it is not a real one.
+export function dayOf(date: string | null): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? "");
+  if (!match) return null;
+  const [year, month, day] = match.slice(1).map(Number);
+  const value = new Date(year, month - 1, day);
+  return value.getMonth() === month - 1 && value.getDate() === day
+    ? value.getTime()
+    : null;
+}
+
+// Calendar days from today to that day: 0 on it, below 0 after it.
+export function daysUntil(day: number, now: number): number {
+  const today = new Date(now);
+  const start = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate(),
+  ).getTime();
+  return Math.round((day - start) / 86400000);
+}
+
+export function countdown(days: number): string {
+  if (days > 1) return `${days} days to go`;
+  if (days === 1) return "1 day to go";
+  if (days === 0) return "Exam day. Good luck.";
+  return "That day has passed";
+}
+
+const listeners = new Set<() => void>();
+
+export function watchExamDate(notify: () => void) {
+  listeners.add(notify);
+  window.addEventListener("storage", notify);
+  return () => {
+    listeners.delete(notify);
+    window.removeEventListener("storage", notify);
+  };
+}
+
+export function readExamDate(): string | null {
+  try {
+    const value = localStorage.getItem(EXAM_DATE_KEY);
+    return dayOf(value) === null ? null : value;
+  } catch {
+    return null;
+  }
+}
+
+// null takes the date off again.
+export function saveExamDate(date: string | null) {
+  try {
+    if (date === null) localStorage.removeItem(EXAM_DATE_KEY);
+    else localStorage.setItem(EXAM_DATE_KEY, date);
+  } catch {
+    // Storage is blocked: the note stays empty.
+  }
+  listeners.forEach((notify) => notify());
+}

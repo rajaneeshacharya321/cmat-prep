@@ -1,0 +1,39 @@
+{
+  "id": "QA-0001",
+  "type": "single_choice",
+  "section": "quantitative",
+  "topic": "percentages-profit-loss",
+  "subtopic": "markup-and-discount",
+  "language": "en",
+  "source": { "kind": "original" },
+  "status": "draft",
+  "author": "Claude Sonnet 5.5 (draft)",
+  "reviewer": null,
+  "reviewed_on": null,
+  "difficulty": 2,
+  "target_time_sec": 60,
+  "stem": "A shopkeeper marks a shirt 20% above its cost price and then allows a discount of 10% on the marked price. What is the profit percentage?",
+  "options": [
+    { "key": "A", "text": "8%" },
+    { "key": "B", "text": "10%" },
+    { "key": "C", "text": "12%" },
+    { "key": "D", "text": "30%" }
+  ],
+  "answer": "A",
+  "explanation": {
+    "answer_line": "The profit is 8%.",
+    "method": [
+      "Take the cost price as 100.",
+      "Marked price = 100 + 20% of 100 = 120.",
+      "Selling price = 120 - 10% of 120 = 108.",
+      "Profit = 108 - 100 = 8, which is 8% of the cost price."
+    ],
+    "why_not": {
+      "B": "Subtracts the discount rate from the mark-up rate, but the two are taken on different prices.",
+      "C": "12 is the discount amount (10% of 120), not the profit.",
+      "D": "Adds the mark-up and the discount (20 + 10), which has no meaning here."
+    },
+    "shortcut": "Multiply the factors: 1.20 x 0.90 = 1.08, a gain of 8%.",
+    "trap": "The mark-up is on the cost price but the discount is on the marked price."
+  }
+}

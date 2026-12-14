@@ -1,0 +1,37 @@
+{
+  "id": "QA-0003",
+  "type": "single_choice",
+  "section": "verbal",
+  "topic": "subject-verb-agreement",
+  "language": "en",
+  "source": { "kind": "original" },
+  "status": "draft",
+  "author": "Claude Sonnet 5.5 (draft)",
+  "reviewer": null,
+  "reviewed_on": null,
+  "difficulty": 2,
+  "target_time_sec": 40,
+  "stem": "Choose the option that correctly completes the sentence: \"The quality of the products sold in these shops ____ in the last year.\"",
+  "options": [
+    { "key": "A", "text": "have improved" },
+    { "key": "B", "text": "has improved" },
+    { "key": "C", "text": "are improving" },
+    { "key": "D", "text": "were improving" }
+  ],
+  "answer": "B",
+  "explanation": {
+    "answer_line": "'Has improved' is correct.",
+    "method": [
+      "The subject is 'quality'; 'of the products sold in these shops' only describes it.",
+      "'Quality' is singular, so the verb is singular.",
+      "'In the last year' calls for the present perfect: 'has improved'."
+    ],
+    "why_not": {
+      "A": "'Have' agrees with 'products', but the subject is 'quality'.",
+      "C": "'Are' is plural, and the present continuous does not fit 'in the last year'.",
+      "D": "'Were' is plural and past continuous, so it fails on both counts."
+    },
+    "shortcut": "Cover the phrase that starts with 'of' and read what is left.",
+    "trap": "The nearest noun, 'products', is plural and pulls the verb the wrong way."
+  }
+}

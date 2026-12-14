@@ -1,0 +1,260 @@
+// Extra demo questions for the sample test only, so it runs to 40 questions,
+// ten to each topic and ten to each sheet page (T-143 P5e). Like the home page's
+// demo questions they are AI drafts that no human has reviewed (D-018): review or
+// replace them before launch (T-028).
+import type { DemoQuestion } from "./home-demo";
+
+// Eight more per topic, in the order of demoGroups.
+export const moreSample: readonly (readonly DemoQuestion[])[] = [
+  [
+    {
+      category: "Verbal",
+      prompt: "Opposite in meaning to “scarce”?",
+      options: ["Rare", "Plentiful", "Costly", "Tiny"],
+      answer: 1,
+      note: "Scarce means in short supply.",
+    },
+    {
+      category: "Verbal",
+      prompt: "She has lived in Pokhara ___ 2019.",
+      options: ["for", "since", "from", "by"],
+      answer: 1,
+      note: "Since goes with a point in time, for with a length of time.",
+    },
+    {
+      category: "Verbal",
+      prompt: "Which sentence is correct?",
+      options: [
+        "He don’t like tea.",
+        "He doesn’t likes tea.",
+        "He doesn’t like tea.",
+        "He not like tea.",
+      ],
+      answer: 2,
+      note: "After doesn’t, use the plain verb.",
+    },
+    {
+      category: "Verbal",
+      prompt: "“To break the ice” means:",
+      options: [
+        "To start a friendly talk",
+        "To break a rule",
+        "To end a friendship",
+        "To cool a drink",
+      ],
+      answer: 0,
+      note: "It means getting people at ease and talking.",
+    },
+    {
+      category: "Verbal",
+      prompt: "Closest in meaning to “reluctant”?",
+      options: ["Eager", "Careless", "Certain", "Unwilling"],
+      answer: 3,
+      note: "Reluctant means unwilling or hesitant.",
+    },
+    {
+      category: "Verbal",
+      prompt: "Neither of the two answers ___ correct.",
+      options: ["are", "were", "is", "be"],
+      answer: 2,
+      note: "Neither takes a singular verb.",
+    },
+    {
+      category: "Verbal",
+      prompt: "Book is to reading as fork is to:",
+      options: ["Eating", "Drawing", "Writing", "Stirring"],
+      answer: 0,
+      note: "A book is used for reading, a fork for eating.",
+    },
+    {
+      category: "Verbal",
+      prompt: "“A piece of cake” means:",
+      options: [
+        "A hard job",
+        "A very easy task",
+        "A small meal",
+        "A birthday gift",
+      ],
+      answer: 1,
+      note: "It means something very easy.",
+    },
+  ],
+  [
+    {
+      category: "Quant",
+      prompt: "What is 15% of 240?",
+      options: ["24", "32", "36", "40"],
+      answer: 2,
+      note: "240 × 0.15 = 36.",
+    },
+    {
+      category: "Quant",
+      prompt: "What is the average of 12, 18 and 24?",
+      options: ["16", "18", "20", "22"],
+      answer: 1,
+      note: "54 ÷ 3 = 18.",
+    },
+    {
+      category: "Quant",
+      prompt: "Simple interest on Rs 5,000 at 8% a year for 3 years is:",
+      options: ["Rs 1,000", "Rs 1,200", "Rs 1,400", "Rs 1,600"],
+      answer: 1,
+      note: "5,000 × 8 × 3 ÷ 100 = 1,200.",
+    },
+    {
+      category: "Quant",
+      prompt: "Rs 900 is shared in the ratio 4 : 5. What is the larger share?",
+      options: ["Rs 400", "Rs 450", "Rs 500", "Rs 540"],
+      answer: 2,
+      note: "900 × 5 ÷ 9 = 500.",
+    },
+    {
+      category: "Quant",
+      prompt:
+        "A pen bought for Rs 40 is sold for Rs 50. The profit percent is:",
+      options: ["10%", "20%", "30%", "25%"],
+      answer: 3,
+      note: "The profit is 10 on a cost of 40: 10 ÷ 40 = 25%.",
+    },
+    {
+      category: "Quant",
+      prompt: "If 3x + 5 = 20, then x is:",
+      options: ["5", "4", "3", "6"],
+      answer: 0,
+      note: "3x = 15, so x = 5.",
+    },
+    {
+      category: "Quant",
+      prompt:
+        "A train covers 180 km in 3 hours. How far does it go in 5 hours at the same speed?",
+      options: ["240 km", "270 km", "300 km", "360 km"],
+      answer: 2,
+      note: "The speed is 60 km an hour, and 60 × 5 = 300.",
+    },
+    {
+      category: "Quant",
+      prompt: "A bag priced at Rs 2,000 is sold at 20% off. The sale price is:",
+      options: ["Rs 1,500", "Rs 1,600", "Rs 1,700", "Rs 1,800"],
+      answer: 1,
+      note: "20% of 2,000 is 400, and 2,000 − 400 = 1,600.",
+    },
+  ],
+  [
+    {
+      category: "Logic",
+      prompt: "Which one does not belong?",
+      options: ["Rose", "Lily", "Mango", "Marigold"],
+      answer: 2,
+      note: "Mango is a fruit. The others are flowers.",
+    },
+    {
+      category: "Logic",
+      prompt: "Next letter: A, C, F, J, ?",
+      options: ["M", "N", "O", "P"],
+      answer: 2,
+      note: "The steps grow 2, 3, 4, so the next step is 5.",
+    },
+    {
+      category: "Logic",
+      prompt:
+        "Ram is taller than Hari. Hari is taller than Sita. Who is the shortest?",
+      options: ["Ram", "Hari", "Sita", "Cannot tell"],
+      answer: 2,
+      note: "Ram, then Hari, then Sita.",
+    },
+    {
+      category: "Logic",
+      prompt: "Today is Friday. What day will it be 10 days from now?",
+      options: ["Sunday", "Monday", "Tuesday", "Wednesday"],
+      answer: 1,
+      note: "10 days is one week and 3 days.",
+    },
+    {
+      category: "Logic",
+      prompt: "Next number: 3, 9, 27, 81, ?",
+      options: ["108", "162", "243", "324"],
+      answer: 2,
+      note: "Each number is three times the one before.",
+    },
+    {
+      category: "Logic",
+      prompt: "Which number does not belong: 4, 9, 16, 20?",
+      options: ["4", "9", "16", "20"],
+      answer: 3,
+      note: "4, 9 and 16 are squares. 20 is not.",
+    },
+    {
+      category: "Logic",
+      prompt:
+        "Sita walks 5 km north and then 5 km east. Where is she from the start?",
+      options: ["North-west", "South-east", "North-east", "East"],
+      answer: 2,
+      note: "She went north and then east, so she is north-east of the start.",
+    },
+    {
+      category: "Logic",
+      prompt: "All teachers are readers. Anita is a teacher. So Anita is:",
+      options: ["Not a reader", "A writer", "A student", "A reader"],
+      answer: 3,
+      note: "If all teachers are readers, any teacher is a reader.",
+    },
+  ],
+  [
+    {
+      category: "General awareness",
+      prompt: "What is the currency of Japan?",
+      options: ["Won", "Yuan", "Yen", "Ringgit"],
+      answer: 2,
+      note: "Japan uses the yen.",
+    },
+    {
+      category: "General awareness",
+      prompt: "Lumbini is the birthplace of:",
+      options: ["Mahavira", "Gautama Buddha", "Guru Nanak", "Adi Shankara"],
+      answer: 1,
+      note: "The Buddha was born in Lumbini.",
+    },
+    {
+      category: "General awareness",
+      prompt: "Which gas do plants take in to make food?",
+      options: ["Oxygen", "Nitrogen", "Carbon dioxide", "Hydrogen"],
+      answer: 2,
+      note: "Plants take in carbon dioxide and give out oxygen.",
+    },
+    {
+      category: "General awareness",
+      prompt: "Where is the headquarters of the United Nations?",
+      options: ["Geneva", "New York", "Vienna", "Paris"],
+      answer: 1,
+      note: "The UN headquarters is in New York.",
+    },
+    {
+      category: "General awareness",
+      prompt: "Which is the longest river inside Nepal?",
+      options: ["Koshi", "Narayani", "Mahakali", "Karnali"],
+      answer: 3,
+      note: "The Karnali is the longest river inside Nepal.",
+    },
+    {
+      category: "General awareness",
+      prompt: "How many provinces does Nepal have?",
+      options: ["5", "7", "6", "8"],
+      answer: 1,
+      note: "Nepal’s 2015 constitution created seven provinces.",
+    },
+    {
+      category: "General awareness",
+      prompt: "What is the capital of Australia?",
+      options: ["Sydney", "Canberra", "Melbourne", "Perth"],
+      answer: 1,
+      note: "Canberra is the capital of Australia.",
+    },
+    {
+      category: "General awareness",
+      prompt: "Which is the largest lake in Nepal?",
+      options: ["Phewa", "Begnas", "Rara", "Tilicho"],
+      answer: 2,
+      note: "Rara Lake, in Mugu, is the largest lake in Nepal.",
+    },
+  ],
+];

@@ -1,0 +1,217 @@
+/* The way in (D-038, T-138): Google's button, the header button, the admit
+   card slip below the sheet on the home page, and the /sign-in page. The door
+   (D-045) is in gateway.css. */
+
+/* Google's light button: white, a 1px #747775 line, 12px before the G, 10px
+   after it, 12px after the words, 40px high. */
+a.gbtn.gbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 11px;
+  border: 1px solid #747775;
+  border-radius: 999px;
+  background: #fff;
+  color: #1f1f1f;
+  font:
+    500 14px/20px var(--font-google-sans),
+    system-ui,
+    sans-serif;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.home .hd-end .signin {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.home .hd-end .signin:hover {
+  background: var(--ink);
+  color: var(--desk);
+}
+
+/* the admit card slip, tucked under the sheet */
+.home .sheet:has(+ .slip) {
+  z-index: 1;
+}
+.home .slip {
+  position: relative;
+  display: flex;
+  width: min(600px, 94%);
+  margin: -22px auto 0;
+  border-radius: 6px;
+  background: #fff3cf;
+  color: var(--gr);
+  box-shadow: 0 18px 30px -16px rgb(0 0 0 / 55%);
+  transform: rotate(-1.2deg);
+  animation: slip-out 0.6s cubic-bezier(0.3, 1.2, 0.5, 1) both;
+}
+@keyframes slip-out {
+  from {
+    opacity: 0;
+    transform: translateY(-80px);
+  }
+}
+.home .slip :focus-visible {
+  outline-color: var(--gr);
+}
+.home .slip-stub {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  /* left, because the stub is turned half round */
+  border-left: 3px dotted var(--print);
+  color: var(--print);
+  font: 700 12px var(--f-mono);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+}
+.home .slip-body {
+  flex: 1;
+  min-width: 0;
+  padding: 36px 18px 12px;
+}
+.home .slip h2 {
+  margin: 0;
+  font: 800 26px/1.1 var(--f-display);
+}
+.home .slip-hand {
+  margin: 2px 0 0;
+  color: var(--pen);
+  font: 700 28px/1.1 var(--f-hand);
+}
+.home .slip dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 26px;
+  margin: 10px 0 14px;
+}
+.home .slip dt {
+  font-size: 12px;
+  opacity: 0.75;
+}
+.home .slip dd {
+  margin: 0;
+  font-weight: 700;
+}
+.home .slip dd.slip-name {
+  color: #1f3fbf;
+  font: 700 26px/1 var(--f-hand);
+}
+.home .slip-alts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin: 6px 0 0;
+}
+.home .slip-alts a,
+.home .slip-alts button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* /sign-in: the desk volume (D-041), one paper card and no toys */
+.entry {
+  --desk: #f5622d;
+  --ink: #1d1b18;
+  --gr: #25231f;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  min-height: 100vh;
+  padding: 16px 16px 56px;
+  background: var(--desk);
+  color: var(--ink);
+  font-family: var(--font-bricolage), system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  .entry {
+    --desk: #2b1b14;
+    --ink: #f6eee6;
+  }
+}
+.entry :focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.entry header {
+  width: min(1080px, 100%);
+}
+.entry .logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 27px;
+  font-weight: 800;
+  line-height: 1;
+  text-decoration: none;
+}
+.entry .logo svg {
+  width: 40px;
+  height: 40px;
+}
+.entry .logo em {
+  font:
+    700 32px/1 var(--font-caveat),
+    cursive;
+  rotate: -7deg;
+}
+.entry-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(400px, 100%);
+  padding: 26px 24px 12px;
+  border-radius: 6px;
+  background: #fffdf7;
+  color: var(--gr);
+  box-shadow: 0 26px 50px -18px rgb(0 0 0 / 50%);
+}
+.entry .entry-card :focus-visible {
+  outline-color: var(--gr);
+}
+.entry-card h1 {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 800;
+}
+.entry-card p {
+  margin: 0;
+}
+.entry-email {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  border: 2px solid var(--gr);
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.entry-back a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  font-size: 13px;
+}

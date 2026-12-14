@@ -1,0 +1,4 @@
+# Generated or upstream files stay exactly as their tools write them
+AGENTS.md
+package-lock.json
+src/components/ui

@@ -1,0 +1,37 @@
+{
+  "id": "QA-0004",
+  "type": "single_choice",
+  "section": "logical",
+  "topic": "number-series",
+  "language": "en",
+  "source": { "kind": "original" },
+  "status": "draft",
+  "author": "Claude Sonnet 5.5 (draft)",
+  "reviewer": null,
+  "reviewed_on": null,
+  "difficulty": 2,
+  "target_time_sec": 50,
+  "stem": "Find the missing number in the series: 2, 5, 10, 17, 26, ?",
+  "options": [
+    { "key": "A", "text": "35" },
+    { "key": "B", "text": "36" },
+    { "key": "C", "text": "37" },
+    { "key": "D", "text": "38" }
+  ],
+  "answer": "C",
+  "explanation": {
+    "answer_line": "The missing number is 37.",
+    "method": [
+      "The gaps between the numbers are 3, 5, 7, 9.",
+      "The gaps grow by 2, so the next gap is 11.",
+      "26 + 11 = 37."
+    ],
+    "why_not": {
+      "A": "Adds 9 again instead of letting the gap grow.",
+      "B": "Takes 6 x 6 and forgets the +1 that every term has.",
+      "D": "Adds 12, which skips the gap of 11."
+    },
+    "shortcut": "Each term is a square plus 1, so the next is 36 + 1.",
+    "trap": "The gap is not constant."
+  }
+}

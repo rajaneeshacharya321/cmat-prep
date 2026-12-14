@@ -1,0 +1,698 @@
+/* Home page answer sheet (T-027). Ported from docs/design/cmat-answer-sheet.html.
+   Every rule sits under .home so nothing leaks into other pages. */
+
+body:has(.home) {
+  --desk: #f5622d;
+  --ink: #1d1b18;
+  --paper: #fffdf7;
+  --print: #c8451c;
+  --pen: #c81e1e;
+  --gr: #25231f;
+  background: var(--desk);
+  color: var(--ink);
+}
+
+@media (prefers-color-scheme: dark) {
+  body:has(.home) {
+    --desk: #2b1b14;
+    --ink: #f6eee6;
+  }
+}
+
+.home {
+  --f-display: var(--font-bricolage), "Arial Black", system-ui, sans-serif;
+  --f-hand: var(--font-caveat), "Segoe Print", "Comic Sans MS", cursive;
+  --f-mono: var(--font-space-mono), ui-monospace, Menlo, monospace;
+  flex: 1;
+  font: 400 16px/1.5 var(--f-mono);
+}
+
+.home a {
+  color: inherit;
+}
+
+.home button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.home :focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* header */
+.home .hd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 24px;
+  padding: 12px clamp(16px, 4vw, 48px);
+}
+
+.home .logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 800 27px/1 var(--f-display);
+  text-decoration: none;
+}
+
+.home .logo svg {
+  width: 40px;
+  height: 40px;
+}
+
+.home .logo em {
+  font: 700 32px/1 var(--f-hand);
+  rotate: -7deg;
+}
+
+.home .nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 22px;
+  font-weight: 700;
+}
+
+.home .nav button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 700;
+}
+
+.home .hd-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+}
+
+.home .sound {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: none;
+}
+
+.home .sound svg {
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+}
+
+.home .sound .waves {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* the curly underline: drawn on when you point, then rippling, each link in
+   a colour of its own */
+.home .nav button::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 4px;
+  height: 8px;
+  background: var(--wave, #ffe98a);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='8'%3E%3Cpath d='M-8 4Q-4 8 0 4t8 0t8 0t8 0' fill='none' stroke='black' stroke-width='2.5'/%3E%3C/svg%3E")
+    repeat-x 0 0 / 16px 8px;
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 0.35s ease-out;
+}
+
+.home .nav button:hover::after,
+.home .nav button:focus-visible::after {
+  clip-path: inset(0);
+  animation: nav-ripple 0.7s linear infinite;
+}
+
+.home .nav button:nth-child(2) {
+  --wave: #ffc3cf;
+}
+
+.home .nav button:nth-child(3) {
+  --wave: #beebd2;
+}
+
+@keyframes nav-ripple {
+  to {
+    mask-position: 16px 0;
+  }
+}
+
+.home .nav .go {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--desk);
+  text-decoration: none;
+}
+
+.home .mn {
+  display: grid;
+  justify-items: center;
+  padding: 8px clamp(12px, 4vw, 48px) 48px;
+  overflow-x: clip;
+}
+
+.home .stage {
+  position: relative;
+  width: min(760px, 100%);
+}
+
+/* the sheet */
+.home .sheet {
+  position: relative;
+  scroll-margin-top: 48px;
+  background: var(--paper)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .3 0 0 0 0 .2 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  color: var(--gr);
+  padding: 28px clamp(18px, 5vw, 48px) 28px clamp(34px, 7vw, 72px);
+  border-radius: 3px;
+  transform: rotate(-1deg);
+  box-shadow:
+    0 2px 0 rgb(0 0 0 / 10%),
+    0 26px 50px -18px rgb(0 0 0 / 50%);
+}
+
+.home .sheet::before {
+  content: "";
+  position: absolute;
+  left: 16px;
+  top: 24px;
+  bottom: 24px;
+  width: 11px;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--gr) 0 12px,
+    transparent 12px 26px
+  );
+}
+
+.home .top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding-bottom: 10px;
+  border-bottom: 3px solid var(--print);
+}
+
+.home .title {
+  margin: 0;
+  font: 800 clamp(30px, 6vw, 48px) / 1 var(--f-display);
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+}
+
+.home .set {
+  padding: 2px 10px;
+  border: 2px solid var(--print);
+  color: var(--print);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.home .rule {
+  margin: 12px 0 4px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--print);
+}
+
+.home .name {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 10px 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.home .name input {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 0;
+  border-bottom: 2px solid var(--gr);
+  background: transparent;
+  outline: 0;
+  font: 700 26px / 1.2 var(--f-hand);
+  letter-spacing: normal;
+  text-transform: none;
+  color: #1f3fbf;
+}
+
+.home .name input:focus-visible {
+  border-bottom-color: var(--print);
+  box-shadow: 0 3px 0 var(--print);
+}
+
+.home .name input::placeholder {
+  color: #6b665f;
+  font-weight: 600;
+}
+
+/* questions */
+.home .qs {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home .q {
+  position: relative;
+  padding: 14px 0 12px;
+  border-bottom: 1px dashed #cfc8b8;
+}
+
+.home .qh {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.home .no {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--gr);
+  color: var(--paper);
+  font-size: 14px;
+}
+
+.home .cat {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--print);
+}
+
+.home .qt {
+  margin: 8px 0 6px;
+  padding-right: 56px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.home .opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+
+.home .opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 8px 6px 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+}
+
+.home .opt i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--print);
+  border-radius: 50%;
+  font: 700 11px / 1 var(--f-mono);
+  font-style: normal;
+  color: var(--print);
+  transition: background 0.12s;
+}
+
+.home .opt:hover i {
+  background: #fbe3d8;
+}
+
+.home .opt[aria-pressed="true"] i {
+  background: var(--gr);
+  border-color: var(--gr);
+  color: var(--gr);
+  animation: home-fill 0.22s ease-out;
+}
+
+.home .opt:focus-visible {
+  outline: 3px solid var(--gr);
+  outline-offset: 1px;
+}
+
+/* red-pen marks, drawn after the scan */
+.home .mk {
+  position: absolute;
+  right: 0;
+  top: 12px;
+  width: 44px;
+  height: 44px;
+  overflow: visible;
+}
+
+.home .mk path {
+  display: none;
+  fill: none;
+  stroke: var(--pen);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+}
+
+.home .good .tick,
+.home .bad .cross {
+  display: inline;
+  animation: home-draw 0.5s 0.1s forwards;
+}
+
+.home .note {
+  display: none;
+  margin: 2px 0 0;
+  font: 600 24px / 1.05 var(--f-hand);
+  color: var(--pen);
+  transform: rotate(-1deg);
+}
+
+.home .done .note {
+  display: block;
+}
+
+.home .done .is-answer i {
+  outline: 3px solid var(--pen);
+  outline-offset: 3px;
+}
+
+/* the nudge before anything is filled in */
+.home .fresh .q:first-child .qh::after {
+  content: "start here";
+  margin-left: 6px;
+  font: 700 26px var(--f-hand);
+  color: var(--pen);
+  transform: rotate(-4deg);
+}
+
+.home .fresh .q:first-child .opt i {
+  animation: home-wob 1.6s ease-in-out infinite;
+}
+
+/* buttons */
+.home .bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.home .done .bar {
+  display: none;
+}
+
+.home .hint {
+  flex: 1 1 100%;
+  margin: 0;
+  min-height: 1.2em;
+  font: 600 24px / 1 var(--f-hand);
+  color: var(--pen);
+}
+
+/* only shown when the device asks for less motion: the show is off then */
+.home .motion {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 10px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--gr);
+  font: 700 14px / 1.2 var(--f-mono);
+  text-align: left;
+}
+
+.home .motion i {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 2.5px solid var(--gr);
+  border-radius: 5px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.home .motion small {
+  flex: 1 1 100%;
+  padding-left: 32px;
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.home .lucky,
+.home .scanb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 3px solid var(--gr);
+  border-radius: 10px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 4px 4px 0 var(--gr);
+  transition:
+    transform 0.1s,
+    box-shadow 0.1s;
+}
+
+.home .lucky {
+  background: #ffd84a;
+  color: var(--gr);
+}
+
+.home .scanb {
+  background: var(--gr);
+  color: var(--paper);
+  box-shadow: 4px 4px 0 var(--print);
+}
+
+.home .lucky:hover,
+.home .scanb:hover {
+  transform: translate(-2px, -2px);
+}
+
+.home .lucky:active,
+.home .scanb:active {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 var(--gr);
+}
+
+.home .lucky:focus-visible,
+.home .scanb:focus-visible {
+  outline: 3px solid var(--print);
+  outline-offset: 3px;
+}
+
+/* the score stamp and what comes after it */
+.home .stamp {
+  display: none;
+  position: absolute;
+  right: -14px;
+  top: -30px;
+  width: 118px;
+  height: 118px;
+  place-items: center;
+  align-content: center;
+  text-align: center;
+  border: 5px double var(--pen);
+  border-radius: 50%;
+  background: rgb(255 253 247 / 88%);
+  color: var(--pen);
+  font: 800 36px / 1 var(--f-display);
+  transform: rotate(12deg);
+}
+
+.home .stamp span {
+  display: block;
+  font: 700 11px var(--f-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.home .after {
+  display: none;
+  margin-top: 18px;
+}
+
+.home .done .after {
+  display: block;
+}
+
+.home .verdict {
+  margin: 0 0 12px;
+  font: 700 30px / 1.05 var(--f-hand);
+  color: var(--pen);
+}
+
+.home .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.home .ft {
+  padding: 0 clamp(16px, 4vw, 48px) 32px;
+  font-size: 13px;
+  text-align: center;
+}
+
+.home .toast {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  max-width: 90vw;
+  padding: 12px 18px;
+  border-radius: 10px;
+  background: var(--gr);
+  color: var(--paper);
+  font-weight: 700;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 20px);
+  transition: 0.25s;
+}
+
+.home .toast.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.home .shake {
+  animation: home-sh 0.35s;
+}
+
+.home .toss {
+  animation: home-toss 0.55s;
+}
+
+@keyframes home-fill {
+  from {
+    transform: scale(0.3) rotate(-40deg);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes home-wob {
+  0%,
+  100% {
+    transform: none;
+  }
+  50% {
+    transform: scale(1.18);
+  }
+}
+
+@keyframes home-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes home-sh {
+  25% {
+    transform: rotate(-2.5deg);
+  }
+  75% {
+    transform: rotate(0.6deg);
+  }
+}
+
+@keyframes home-toss {
+  40% {
+    transform: rotate(-7deg) translateY(-34px) scale(0.96);
+    opacity: 0.35;
+  }
+}
+
+@media (max-width: 560px) {
+  .home .hd-end {
+    flex-wrap: nowrap;
+  }
+
+  .home .opts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 8px;
+  }
+
+  .home .stamp {
+    right: -4px;
+    top: -26px;
+    width: 92px;
+    height: 92px;
+    font-size: 28px;
+  }
+
+  .home .qt {
+    font-size: 16px;
+  }
+}
+
+/* On a phone the three "comes next" links only push the sheet down (D-045). */
+@media (max-width: 700px) {
+  .home .nav button {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home:not(.play) *,
+  .home:not(.play) *::before,
+  .home:not(.play) *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .home:not(.play) .mk path {
+    stroke-dashoffset: 0 !important;
+  }
+}

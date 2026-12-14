@@ -1,0 +1,19 @@
+# secrets and local files
+.env
+.env.*
+!.env.example
+HANDOVER-BUNDLE.md
+PROGRESS.html
+# build output
+node_modules/
+.next/
+.vercel/
+dist/
+coverage/
+# OS
+Thumbs.db
+.DS_Store
+
+# the real question bank never goes into the public repo (D-019, D-010)
+content/bank/
+content/drafts/

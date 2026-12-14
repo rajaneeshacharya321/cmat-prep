@@ -1,0 +1,229 @@
+/* A paper plane crosses the desk now and then (D-029). It can be flung about,
+   or caught: the note inside drags, crumples and goes in the bin. */
+:is(.home, .ex) .plane {
+  position: fixed;
+  z-index: 30;
+  left: 0;
+  top: 0;
+  width: 92px;
+  padding: 10px;
+  border: 0;
+  background: none;
+  visibility: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+:is(.home, .ex) .plane:active {
+  cursor: grabbing;
+}
+
+:is(.home, .ex) .plane span,
+:is(.home, .ex) .plane svg {
+  display: block;
+  width: 100%;
+}
+
+:is(.home, .ex) .plane svg {
+  filter: drop-shadow(0 12px 8px rgb(0 0 0 / 35%));
+  pointer-events: none;
+}
+
+:is(.home, .ex) .planetrail {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+:is(.home, .ex) .planedot {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ink);
+  opacity: 0;
+}
+
+:is(.home, .ex) .planenote {
+  position: fixed;
+  z-index: 31;
+  width: 280px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  rotate: -3deg;
+  filter: drop-shadow(0 16px 14px rgb(0 0 0 / 40%));
+  animation: plane-unfold 0.45s ease-out backwards;
+}
+
+:is(.home, .ex) .planenote:active {
+  cursor: grabbing;
+}
+
+:is(.home, .ex) .planenote.back {
+  transition: transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+:is(.home, .ex) .slip {
+  position: relative;
+  padding: 18px 20px 14px;
+  background: var(--paper);
+  color: var(--gr);
+}
+
+/* creases show as it crumples */
+:is(.home, .ex) .slip::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--crumple, 0);
+  background:
+    linear-gradient(
+      115deg,
+      transparent 30%,
+      rgb(90 70 40 / 30%) 31%,
+      transparent 46%
+    ),
+    linear-gradient(
+      48deg,
+      transparent 52%,
+      rgb(90 70 40 / 28%) 53%,
+      transparent 68%
+    ),
+    linear-gradient(
+      170deg,
+      transparent 58%,
+      rgb(90 70 40 / 26%) 59%,
+      transparent 76%
+    ),
+    radial-gradient(circle at 36% 34%, transparent 40%, rgb(90 70 40 / 40%));
+}
+
+:is(.home, .ex) .slip > * {
+  opacity: calc(1 - var(--crumple, 0) * 1.3);
+}
+
+:is(.home, .ex) .slip p {
+  margin: 0;
+  font: 700 28px / 1.1 var(--f-hand);
+}
+
+:is(.home, .ex) .slip small {
+  display: block;
+  margin-top: 10px;
+  font: 400 12px / 1.45 var(--f-mono);
+}
+
+:is(.home, .ex) .choices {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+:is(.home, .ex) .choices button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 2px solid var(--gr);
+  border-radius: 999px;
+  background: none;
+  color: var(--gr);
+  font: 700 13px var(--f-mono);
+}
+
+:is(.home, .ex) .bin {
+  position: fixed;
+  z-index: 30;
+  bottom: 14px;
+  width: 84px;
+  height: 96px;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 8px rgb(0 0 0 / 35%));
+  animation: bin-up 0.3s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+}
+
+:is(.home, .ex) .bin.left {
+  left: 16px;
+}
+
+:is(.home, .ex) .bin.right {
+  right: 16px;
+}
+
+:is(.home, .ex) .bin.hit {
+  animation: bin-wobble 0.5s;
+}
+
+:is(.home, .ex) .ball {
+  position: fixed;
+  z-index: 32;
+  left: 0;
+  top: 0;
+  width: 56px;
+  height: 56px;
+  pointer-events: none;
+}
+
+:is(.home, .ex) .ball.in {
+  visibility: hidden;
+}
+
+/* A paper scrap, so it reads over the sheet as well as over the desk. */
+:is(.home, .ex) .binsay {
+  position: fixed;
+  z-index: 31;
+  bottom: 116px;
+  max-width: min(200px, calc(100vw - 40px));
+  margin: 0;
+  padding: 4px 12px 6px;
+  border-radius: 3px;
+  background: var(--paper);
+  box-shadow: 0 8px 10px rgb(0 0 0 / 30%);
+  font: 700 26px / 1.1 var(--f-hand);
+  color: #1d1b18;
+  pointer-events: none;
+}
+
+:is(.home, .ex) .binsay:empty {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+:is(.home, .ex) .binsay.left {
+  left: 20px;
+  rotate: -2deg;
+}
+
+:is(.home, .ex) .binsay.right {
+  right: 20px;
+  rotate: 2deg;
+}
+
+@keyframes plane-unfold {
+  from {
+    scale: 0.15;
+    rotate: -50deg;
+  }
+}
+
+@keyframes bin-up {
+  from {
+    translate: 0 130px;
+  }
+}
+
+@keyframes bin-wobble {
+  25% {
+    rotate: -11deg;
+  }
+  55% {
+    rotate: 8deg;
+  }
+  80% {
+    rotate: -3deg;
+  }
+}

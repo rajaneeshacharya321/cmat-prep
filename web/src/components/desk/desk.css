@@ -1,0 +1,348 @@
+.desk {
+  --desk: #f5622d;
+  --ink: #1d1b18;
+  --paper: #fffdf7;
+  --print: #c8451c;
+  --pen: #c81e1e;
+  --gr: #25231f;
+  min-height: 100vh;
+  padding: 16px 16px 56px;
+  background: var(--desk);
+  color: var(--ink);
+  font-family: var(--font-bricolage), system-ui, sans-serif;
+}
+.desk :focus-visible {
+  outline: 3px solid var(--gr);
+  outline-offset: 3px;
+}
+
+/* The bar: home, the title, the animation switch (only on devices that ask for
+   less motion, D-028) and the main action. */
+.desk .desk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: min(1080px, 100%);
+  margin: 0 auto 18px;
+  font-weight: 700;
+}
+.desk .desk-bar a:not(.desk-btn) {
+  color: inherit;
+}
+.desk h1 {
+  margin: 0;
+  font-size: 2.2rem;
+  font-weight: 800;
+}
+.desk .desk-anim {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.desk .desk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 3px solid var(--gr);
+  border-radius: 10px;
+  background: #ffd84a;
+  color: var(--gr);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 4px 4px 0 var(--gr);
+  transition:
+    transform 0.1s,
+    box-shadow 0.1s;
+}
+.desk .desk-btn:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--gr);
+}
+.desk .desk-btn:active {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 var(--gr);
+}
+
+/* Two columns on a wide screen, one on a phone. */
+.desk .desk-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+  width: min(1080px, 100%);
+  margin: 0 auto;
+}
+.desk .desk-col {
+  display: grid;
+  gap: 22px;
+  align-content: start;
+}
+@media (max-width: 820px) {
+  .desk .desk-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A card is a sheet of paper with a punched edge. */
+.desk .desk-card {
+  position: relative;
+  padding: 20px 22px 22px 38px;
+  border-radius: 3px;
+  background: var(--paper);
+  color: #1d1b18;
+  box-shadow: 0 26px 44px -18px rgb(0 0 0 / 55%);
+  animation: desk-rise 0.5s ease-out calc(var(--i, 0) * 90ms) both;
+}
+.desk .desk-card::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  top: 20px;
+  bottom: 20px;
+  width: 9px;
+  background: repeating-linear-gradient(
+    to bottom,
+    #25231f 0 10px,
+    transparent 10px 22px
+  );
+}
+.desk .desk-card h2 {
+  margin: 0 0 2px;
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+.desk .desk-sub {
+  margin: 0 0 12px;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+.desk .desk-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin: 14px 0 0;
+}
+@keyframes desk-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+/* Your sheets: a red stamp with the score, then what it was. */
+.desk .desk-sheets {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.desk .desk-sheets li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px dashed #cfc8b8;
+}
+.desk .desk-sheets b {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border: 4px double var(--pen);
+  border-radius: 50%;
+  color: var(--pen);
+  transform: rotate(-10deg);
+}
+.desk .desk-sheets span {
+  display: grid;
+}
+
+/* The bubble is the progress symbol: today, the week, the weak spots. */
+.desk .bubs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.desk .bub {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--print);
+  border-radius: 50%;
+}
+.desk .bub[data-f="true"] {
+  border-color: var(--gr);
+  animation: desk-ring 0.1s linear calc(var(--d, 0ms) + 0.3s) both;
+}
+.desk .bub .scrib path {
+  animation-delay: var(--d, 0ms);
+}
+@keyframes desk-ring {
+  from {
+    border-color: var(--print);
+  }
+}
+.desk .days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.desk .day {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.desk .day[data-today="true"] .bub {
+  box-shadow:
+    0 0 0 3px var(--paper),
+    0 0 0 5px var(--pen);
+}
+.desk .day[data-today="true"] small {
+  color: var(--pen);
+}
+.desk .weak {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  margin: 12px 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.desk .weak small {
+  font-weight: 400;
+  opacity: 0.75;
+}
+.desk .weak .bubs {
+  grid-column: 1 / -1;
+}
+.desk .weak .bub {
+  width: 22px;
+  height: 22px;
+}
+
+/* The unfinished attempt (T-135): a row of small bubbles for each section. */
+.desk .desk-mini {
+  display: grid;
+  gap: 6px;
+}
+.desk .desk-mrow {
+  display: grid;
+  grid-template-columns: 9.5em minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.desk .desk-mrow[data-current="true"] span {
+  color: var(--pen);
+}
+.desk .desk-mrow div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.desk .desk-mrow i {
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid var(--print);
+  border-radius: 50%;
+}
+.desk .desk-mrow i[data-f="true"] {
+  border-color: var(--gr);
+  background: var(--gr);
+}
+.desk .desk-btn.desk-dark {
+  background: var(--gr);
+  color: var(--paper);
+  box-shadow: 4px 4px 0 var(--print);
+}
+
+/* The one sticky note (D-041): the exam date. */
+.desk .desk-note {
+  width: min(250px, 100%);
+  padding: 16px 16px 18px;
+  background: #ffe98a;
+  color: #25231f;
+  color-scheme: light;
+  box-shadow: 0 10px 16px -8px rgb(0 0 0 / 45%);
+  transform: rotate(2.5deg);
+  animation: desk-rise 0.5s ease-out calc(var(--i, 0) * 90ms) both;
+}
+.desk .desk-note p {
+  margin: 8px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+.desk .desk-note .desk-note-big {
+  display: block;
+  margin: 0;
+  font-family: var(--font-caveat), cursive;
+  font-size: 1.8rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.desk .desk-note input,
+.desk .desk-note select,
+.desk .desk-note button {
+  min-height: 40px;
+  margin-top: 10px;
+  border: 2px solid #25231f;
+  border-radius: 8px;
+  background: #fffdf7;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+}
+.desk .desk-note input {
+  width: 100%;
+  padding: 0 10px;
+}
+.desk .desk-note button {
+  padding: 0 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.desk .desk-note .desk-note-row {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+}
+.desk .desk-note .desk-note-bs {
+  display: grid;
+  grid-template-columns: 3.6rem minmax(0, 1fr) 4.4rem;
+  gap: 6px;
+}
+.desk .desk-note button[aria-pressed="true"] {
+  background: #25231f;
+  color: #fffdf7;
+}
+
+/* Devices that ask for less motion get the finished desk at once, unless the
+   visitor switches the show on (D-028). */
+.desk[data-quiet="true"] :is(.desk-card, .desk-note, .bub, .scrib path) {
+  animation: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .desk {
+    --desk: #2b1b14;
+  }
+  .desk .desk-bar {
+    color: #fffdf7;
+  }
+  .desk .desk-bar :focus-visible {
+    outline-color: #fffdf7;
+  }
+}

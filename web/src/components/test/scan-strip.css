@@ -1,0 +1,569 @@
+/* The scan show of the test page (T-143 P5e). The test pages join into one long
+   sheet. The camera keeps the home sheet's angle and zoom and goes down it with
+   the laser, then with the red pen. Scoped to .ex: the home page files are not
+   touched. */
+.ex .ex-strip {
+  --print: #c8451c;
+  --f-display: var(--font-bricolage), "Arial Black", system-ui, sans-serif;
+  position: relative;
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: min(760px, 100%);
+  margin-top: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: #1d1b18;
+  scroll-margin-top: 48px;
+  /* the camera (lib/strip-camera.ts) counts from the top middle */
+  transform-origin: 50% 0;
+  transform-style: preserve-3d;
+}
+
+.ex .ex-strip.lifted {
+  z-index: 10;
+}
+
+.ex .ex-after {
+  grid-column: 1 / -1;
+}
+
+/* nothing but the sheet while the show runs */
+.ex :is(.ex-result, .ex-after) {
+  transition: opacity 0.3s;
+}
+
+.ex:has(.ex-strip.lifted) :is(.ex-result, .ex-after) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* the cards above and below the strip line up with it */
+.ex[data-view="sheet"] :is(.ex-result, .ex-after) {
+  justify-self: center;
+  width: min(760px, 100%);
+}
+
+/* the pages: apart at first, then pulled together into one sheet */
+.ex .ex-leaf {
+  position: relative;
+  padding: 22px 26px 14px 54px;
+  background: var(--paper);
+  box-shadow:
+    0 2px 0 rgb(0 0 0 / 10%),
+    0 26px 40px -18px rgb(0 0 0 / 55%);
+  transition:
+    margin-top 0.45s ease-in-out,
+    padding 0.45s ease-in-out,
+    box-shadow 0.1s 0.45s;
+}
+
+.ex .ex-leaf + .ex-leaf {
+  margin-top: 30px;
+}
+
+/* joined: no gap, no seam, one shadow for the whole sheet */
+.ex .ex-strip.joined {
+  background: var(--paper);
+  box-shadow: 0 26px 40px -18px rgb(0 0 0 / 55%);
+  transition:
+    background-color 0.1s 0.45s,
+    box-shadow 0.55s 0.45s;
+}
+
+.ex .ex-strip.joined.lifted {
+  box-shadow: -34px 46px 60px rgb(0 0 0 / 55%);
+}
+
+.ex .ex-strip.joined .ex-leaf {
+  box-shadow: none;
+}
+
+.ex .ex-strip.joined .ex-leaf + .ex-leaf {
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.ex .ex-strip.joined .ex-leaf[data-last="false"] {
+  padding-bottom: 0;
+}
+
+/* timing marks down the left edge: each loose page has its own, the joined
+   sheet has one even run */
+.ex .ex-leaf::before,
+.ex .ex-strip::before {
+  content: "";
+  position: absolute;
+  top: 18px;
+  bottom: 18px;
+  left: 16px;
+  width: 12px;
+  background: repeating-linear-gradient(#1d1b18 0 12px, transparent 12px 32px);
+  transition: opacity 0.15s 0.4s;
+  pointer-events: none;
+}
+
+.ex .ex-strip::before {
+  z-index: 1;
+  opacity: 0;
+  transform: translateZ(1px);
+}
+
+.ex .ex-strip.joined::before {
+  opacity: 1;
+}
+
+.ex .ex-strip.joined .ex-leaf::before {
+  opacity: 0;
+}
+
+.ex .ex-sh {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 0 0 12px;
+  padding-bottom: 10px;
+  border-bottom: 3px solid var(--print);
+  font: 800 clamp(26px, 5vw, 40px) / 1 var(--f-display);
+  text-transform: uppercase;
+}
+
+.ex .ex-sh small {
+  font: 700 12px var(--f-mono);
+  letter-spacing: 0.12em;
+  color: var(--print);
+}
+
+/* one question: the answer as it was filled in, and the red pen mark */
+.ex .ex-leaf .ex-meta {
+  margin: 0 0 4px;
+  color: #a8431c;
+}
+
+.ex .ex-sq {
+  position: relative;
+  padding: 14px 8px;
+  border-top: 1px dashed rgb(29 27 24 / 28%);
+}
+
+.ex .ex-sq h2 {
+  margin: 6px 0 10px;
+  padding-right: 56px;
+  font-family: var(--f-paper);
+  font-size: 21px;
+  font-weight: 550;
+  line-height: 1.4;
+}
+
+.ex .ex-sopts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 26px;
+}
+
+.ex .ex-sopt {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  font: 450 18px / 1.35 var(--f-paper);
+}
+
+.ex .ex-sopt i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 2px solid #c4551f;
+  border-radius: 50%;
+  color: #a8431c;
+  font: 700 12px / 1 var(--f-mono);
+  font-style: normal;
+}
+
+/* filled solid, as on the home sheet */
+.ex .ex-sopt[data-picked="true"] i {
+  border-color: var(--gr);
+  background: var(--gr);
+  color: transparent;
+}
+
+/* the right answer shows first: a red ring and a highlighter line */
+.ex .ex-strip .is-answer i {
+  outline: 3px solid var(--pen);
+  outline-offset: 3px;
+  animation: ex-ring 0.2s var(--a, 0ms) both;
+}
+
+.ex .ex-strip .is-answer span {
+  background: linear-gradient(#ffe14d, #ffe14d) 0 80% / 100% 42% no-repeat;
+  animation: ex-highlight 0.2s var(--a, 0ms) both;
+}
+
+/* under each question: the answer and why, opening as the pen gets there, so
+   the questions below slide down (D-049) */
+.ex .ex-why {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+}
+
+.ex .ex-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ex .ex-sq:is(.good, .bad) .ex-why {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows 0.25s ease var(--a, 0ms),
+    visibility 0s var(--a, 0ms);
+}
+
+.ex .ex-note {
+  padding-top: 10px;
+}
+
+.ex .ex-fix {
+  margin: 0 0 4px;
+  color: var(--pen);
+  font: 700 26px / 1.1 var(--f-hand);
+}
+
+.ex .ex-because {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--pen);
+  background: #fdf0ea;
+  font: 450 17px / 1.45 var(--f-paper);
+}
+
+.ex .ex-sq:is(.good, .bad) .ex-fix {
+  animation: ex-fade 0.2s var(--a, 0ms) both;
+}
+
+.ex .ex-strip.done :is(.is-answer i, .is-answer span, .ex-fix) {
+  animation: none;
+}
+
+.ex .ex-strip.done .ex-why {
+  transition: none;
+}
+
+/* the candidate's details under the heading */
+.ex .ex-who {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px 24px;
+  margin: 0 0 8px;
+}
+
+.ex .ex-who div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 28px;
+  border-bottom: 1px solid var(--gr);
+}
+
+.ex .ex-who dt {
+  color: #a8431c;
+  font: 700 11px var(--f-mono);
+}
+
+.ex .ex-who dd {
+  margin: 0;
+  font: 600 17px var(--f-paper);
+}
+
+.ex .ex-mk {
+  position: absolute;
+  top: 12px;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  overflow: visible;
+}
+
+.ex .ex-mk path {
+  display: none;
+  fill: none;
+  stroke: var(--pen);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 100 200;
+  stroke-dashoffset: 101;
+}
+
+/* then the tick or cross; after the show they are simply there */
+.ex .ex-strip .good .tick,
+.ex .ex-strip .bad .cross {
+  display: inline;
+  animation: ex-draw var(--draw, 280ms) linear var(--d, 0ms) forwards;
+}
+
+.ex .ex-strip.done .ex-mk path {
+  animation: none;
+  stroke-dashoffset: 0;
+}
+
+/* the score stamp lands when the camera is back at the top */
+.ex .ex-stampd {
+  display: none;
+  position: absolute;
+  z-index: 3;
+  top: -30px;
+  right: -14px;
+  width: 118px;
+  height: 118px;
+  place-items: center;
+  align-content: center;
+  text-align: center;
+  border: 5px double var(--pen);
+  border-radius: 50%;
+  background: rgb(255 253 247 / 88%);
+  color: var(--pen);
+  font: 800 36px / 1 var(--f-display);
+  transform: rotate(12deg);
+}
+
+.ex .ex-stampd span {
+  display: block;
+  font: 700 11px var(--f-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.ex .ex-strip.stamped .ex-stampd {
+  display: grid;
+  animation: ex-drop 0.45s cubic-bezier(0.3, 1.3, 0.5, 1) 0.7s both;
+}
+
+.ex .ex-strip.done .ex-stampd {
+  animation: none;
+}
+
+/* laser: a line on the paper and a curtain of light standing on it */
+.ex .ex-beam {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: -14px;
+  right: -14px;
+  height: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+  animation: ex-sweep 1.6s linear forwards;
+}
+
+.ex .ex-beam::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: 0;
+  right: 0;
+  height: 6px;
+  border-radius: 3px;
+  background: #fff;
+  box-shadow:
+    0 0 0 2px #ff4d2e,
+    0 0 30px 12px rgb(255 77 46 / 75%);
+}
+
+.ex .ex-beam::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 140px;
+  background: linear-gradient(to top, rgb(255 77 46 / 55%), transparent);
+  transform-origin: 50% 100%;
+  transform: rotateX(-90deg);
+}
+
+.ex .ex-beam i {
+  position: absolute;
+  bottom: 0;
+  left: 14px;
+  right: 14px;
+  height: 90px;
+  background: linear-gradient(to top, rgb(255 77 46 / 30%), transparent);
+}
+
+/* the red pen: its tip sits at left/top of .ex-pen */
+.ex .ex-pen {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+.ex .ex-pen svg {
+  position: absolute;
+  bottom: 0;
+  left: -11px;
+  width: 22px;
+  height: 200px;
+  transform-origin: 50% 100%;
+  transform: rotate(36deg) rotateX(-35deg);
+  filter: drop-shadow(6px 8px 4px rgb(0 0 0 / 30%));
+}
+
+/* the dark room around the lifted strip, the live score and the way out */
+.ex .ex-dim {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: radial-gradient(circle, rgb(40 18 8 / 70%), rgb(6 3 2 / 94%));
+  animation: ex-fade 0.4s;
+}
+
+.ex .ex-hud {
+  position: fixed;
+  z-index: 11;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  margin: 0;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: var(--paper);
+  color: #1d1b18;
+  font: 700 16px var(--f-mono);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.ex .ex-skip {
+  position: fixed;
+  z-index: 11;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  min-height: 44px;
+  padding: 0 20px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 45%);
+  color: #fff;
+  font-weight: 700;
+}
+
+/* a device that asks for less motion gets the finished strip at once (D-028) */
+.ex .ex-strip.still,
+.ex .ex-strip.still *,
+.ex .ex-strip.still::before,
+.ex .ex-strip.still *::before {
+  animation: none !important;
+  transition: none !important;
+}
+
+@keyframes ex-sweep {
+  from {
+    top: 0;
+  }
+  to {
+    top: 100%;
+  }
+}
+
+@keyframes ex-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ex-ring {
+  from {
+    outline-color: transparent;
+    outline-offset: 12px;
+  }
+}
+
+@keyframes ex-highlight {
+  from {
+    background-size: 0% 42%;
+  }
+}
+
+@keyframes ex-drop {
+  from {
+    transform: translateZ(260px) rotate(34deg) scale(1.6);
+    opacity: 0;
+  }
+  to {
+    transform: translateZ(2px) rotate(12deg) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes ex-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .ex .ex-leaf {
+    padding: 18px 12px 12px 40px;
+  }
+
+  .ex .ex-leaf::before,
+  .ex .ex-strip::before {
+    left: 12px;
+    width: 9px;
+  }
+
+  .ex .ex-sq h2 {
+    font-size: 16px;
+  }
+
+  .ex .ex-sopts {
+    gap: 2px 14px;
+  }
+
+  .ex .ex-stampd {
+    top: -26px;
+    right: -4px;
+    width: 92px;
+    height: 92px;
+    font-size: 28px;
+  }
+}
+
+@media print {
+  .ex .ex-strip {
+    width: 100%;
+    transform: none !important;
+  }
+
+  .ex .ex-leaf {
+    margin-top: 0 !important;
+    box-shadow: none;
+  }
+
+  .ex :is(.ex-beam, .ex-pen, .ex-dim, .ex-skip, .ex-hud) {
+    display: none !important;
+  }
+
+  .ex .ex-mk path,
+  .ex .ex-stampd {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+
+  .ex .ex-why {
+    grid-template-rows: 1fr !important;
+    visibility: visible !important;
+  }
+}

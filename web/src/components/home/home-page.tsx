@@ -45,6 +45,7 @@ import {
 } from "@/lib/sheet-effects";
 import { playSound } from "@/lib/sound";
 import { surpriseAt } from "@/lib/surprises";
+import { useSignedIn } from "@/lib/supabase/use-signed-in";
 
 import "./home.css";
 import "./effects.css";
@@ -172,6 +173,7 @@ function AnswerSheet({
   const [splash, setSplash] = useState<number | null>(null);
   const [kept, setKept] = useState(false);
   const [declined, setDeclined] = useState(false);
+  const signedIn = useSignedIn();
   const sheetRef = useRef<HTMLElement>(null);
   const afterRef = useRef<HTMLDivElement>(null);
   const slipRef = useRef<HTMLElement>(null);
@@ -192,8 +194,9 @@ function AnswerSheet({
   const marked = phase === "marking" || stamped;
   const result = stamped ? gradeSheet(dealt.questions, answers) : null;
   const verdict = result ? verdictFor(result, name) : "";
-  // The slip comes out once the stamp has landed, until it is turned down.
-  const offerSlip = phase === "done" && kept && !declined;
+  // The slip comes out once the stamp has landed, until it is turned down. A
+  // student who is already signed in has no use for it.
+  const offerSlip = phase === "done" && kept && !declined && !signedIn;
 
   const clearTimers = useCallback(() => {
     timers.current.forEach((id) => window.clearTimeout(id));
@@ -559,9 +562,9 @@ function AnswerSheet({
               Deal another sheet
             </button>
           </div>
-          {result && kept && declined ? (
+          {result && kept && (declined || signedIn) ? (
             <p className="kept">
-              Saved in this browser.{" "}
+              {signedIn ? "Saved to your account." : "Saved in this browser."}{" "}
               <Link href="/dashboard">See it on your desk</Link>
             </p>
           ) : null}

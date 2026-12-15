@@ -4,6 +4,7 @@ import Link from "next/link";
 import { SiteChrome } from "../look/site-chrome";
 import { type CSSProperties, useSyncExternalStore } from "react";
 import { type Attempt, parseAttempt, readAttemptRaw } from "@/lib/attempt";
+import { useSignedIn } from "@/lib/supabase/use-signed-in";
 import {
   DAILY_GOAL,
   dayLabel,
@@ -114,6 +115,7 @@ function ContinueCard({ attempt }: { attempt: Attempt }) {
 }
 
 function SheetsCard({ sheets, now }: { sheets: Sheet[]; now: number }) {
+  const signedIn = useSignedIn();
   return (
     <section
       className="desk-card"
@@ -123,7 +125,9 @@ function SheetsCard({ sheets, now }: { sheets: Sheet[]; now: number }) {
     >
       <h2 id="desk-sheets">Your sheets</h2>
       <p className="desk-sub">
-        Saved in this browser only, so clearing its data removes them.
+        {signedIn
+          ? "Kept with your account as well as in this browser."
+          : "Saved in this browser only, so clearing its data removes them."}
       </p>
       {sheets.length === 0 && (
         <p>No sheets yet. Submit the sample test and it lands here.</p>

@@ -44,7 +44,9 @@ NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
 ```
 
-Use the publishable key only, never a secret or service-role key. With both values set, the sign-in page offers Google and an email link. Your sheets still stay in your browser for now.
+Use the publishable key only, never a secret or service-role key. With both values set, the sign-in page offers Google and an email link.
+
+To keep sheets with the account, run [`supabase/migrations/20261215000000_sheets.sql`](supabase/migrations/20261215000000_sheets.sql) once in the Supabase SQL editor. It makes a `sheets` table where each person can read, add and delete only their own rows. Signed in, the site pulls your saved sheets into this browser, sends it the ones it lacks, and does the same after every sheet you hand in. If the table is missing or the connection fails, your sheets stay in the browser and nothing is lost.
 
 ## Layout
 

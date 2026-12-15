@@ -25,8 +25,8 @@ export function SignIn() {
           {accounts ? (
             <>
               <p>
-                Sign in with Google or an email link. Your sheets still stay in
-                this browser for now.
+                Sign in with Google or an email link. Your sheets are kept with
+                your account.
               </p>
               <SignInOptions />
             </>

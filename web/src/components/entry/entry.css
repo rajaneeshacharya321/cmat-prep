@@ -215,3 +215,47 @@ a.gbtn.gbtn {
   min-height: 40px;
   font-size: 13px;
 }
+
+/* Real sign-in (T-131): the email button, the email form and the status line. */
+button.entry-email {
+  width: 100%;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+.entry-form {
+  display: grid;
+  gap: 8px;
+}
+.entry-form label {
+  font-size: 14px;
+  font-weight: 700;
+}
+.entry-form input {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 2px solid var(--gr);
+  border-radius: 999px;
+  font: inherit;
+}
+.entry-form button {
+  min-height: 40px;
+  border: 2px solid var(--gr);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.entry-form button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.entry-status {
+  min-height: 1.5em;
+  margin: 0;
+  font-size: 14px;
+}

@@ -259,3 +259,12 @@ button.entry-email {
   margin: 0;
   font-size: 14px;
 }
+
+/* The header's Sign out button is a button, not a link, so it needs the reset. */
+.home .hd-end button.signin {
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}

@@ -4,6 +4,8 @@ import { ArrowLeft, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
 
+import { AccountLink } from "@/components/entry/account-link";
+
 import { Logo } from "./logo";
 import { type RailPlace, SideRail } from "./side-rail";
 import "./site-chrome.css";
@@ -78,9 +80,7 @@ export function SiteChrome({
               ))}
             </nav>
             {current === "sign-in" ? null : (
-              <Link className="tb-signin" href="/sign-in">
-                Sign in
-              </Link>
+              <AccountLink className="tb-signin" />
             )}
           </>
         )}

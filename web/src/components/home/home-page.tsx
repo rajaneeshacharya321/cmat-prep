@@ -10,6 +10,7 @@ import {
   type CSSProperties,
 } from "react";
 
+import { AccountLink } from "@/components/entry/account-link";
 import { AdmitSlip } from "@/components/entry/admit-slip";
 import { Gateway } from "@/components/entry/gateway";
 import { Logo } from "@/components/look/logo";
@@ -119,9 +120,7 @@ export function HomePage() {
             </Link>
           </nav>
           <SoundToggle />
-          <Link className="signin" href="/sign-in">
-            Sign in
-          </Link>
+          <AccountLink className="signin" />
         </div>
       </header>
 

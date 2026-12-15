@@ -1,26 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 
 import { createBrowserAuthClient } from "@/lib/supabase/browser";
 import { authConfig } from "@/lib/supabase/config";
+import { useSignedIn } from "@/lib/supabase/use-signed-in";
 
 // The header's account button. It reads "Sign in" until Supabase reports a
 // session, then "Sign out". With accounts off it is always the Sign in link,
 // so the guest desk looks the same as before.
 export function AccountLink({ className }: { className: string }) {
-  const [signedIn, setSignedIn] = useState(false);
-
-  useEffect(() => {
-    const config = authConfig();
-    if (!config) return;
-    const supabase = createBrowserAuthClient(config);
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSignedIn(session !== null);
-    });
-    return () => data.subscription.unsubscribe();
-  }, []);
+  const signedIn = useSignedIn();
 
   if (!signedIn) {
     return (

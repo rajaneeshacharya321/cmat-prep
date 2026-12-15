@@ -37,7 +37,14 @@ Checks: `npm run lint`, `npm run typecheck`, `npm test` and `npm run content:che
 3. Hand in the sheet to have it checked.
 4. Read your results by category and work on the weakest one.
 
-Accounts are not open yet, so both sign-in buttons open the guest desk.
+Accounts are off by default, so both sign-in buttons open the guest desk. To turn them on, create a [Supabase](https://supabase.com/) project, enable the Google provider if you want it, add `http://localhost:3000/auth/callback` to its redirect URLs, and put these two values in `web/.env.local`:
+
+```
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
+```
+
+Use the publishable key only, never a secret or service-role key. With both values set, the sign-in page offers Google and an email link. Your sheets still stay in your browser for now.
 
 ## Layout
 

@@ -2,6 +2,7 @@
 // typed, never an official TU date.
 
 export const EXAM_DATE_KEY = "cmat-exam-date";
+export const EXAM_DATE_AT_KEY = "cmat-exam-date-at";
 
 // Which calendar the student typed it in last: the boxes open in that one.
 export type Calendar = "bs" | "ad";
@@ -75,9 +76,27 @@ export function readExamDate(): string | null {
 
 // null takes the date off again.
 export function saveExamDate(date: string | null) {
+  applyExamDate(date, Date.now());
+}
+
+// When the date was last changed, in milliseconds, or 0 when it was never
+// stamped (a date saved before accounts). The account keeps the newer copy.
+export function readExamDateAt(): number {
+  try {
+    const at = Number(localStorage.getItem(EXAM_DATE_AT_KEY));
+    return Number.isFinite(at) && at > 0 ? at : 0;
+  } catch {
+    return 0;
+  }
+}
+
+// Sets the date and the moment it was changed. The account sync calls this
+// with the account's own moment; saveExamDate calls it with now.
+export function applyExamDate(date: string | null, at: number) {
   try {
     if (date === null) localStorage.removeItem(EXAM_DATE_KEY);
     else localStorage.setItem(EXAM_DATE_KEY, date);
+    localStorage.setItem(EXAM_DATE_AT_KEY, String(at));
   } catch {
     // Storage is blocked: the note stays empty.
   }

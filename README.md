@@ -48,6 +48,8 @@ Use the publishable key only, never a secret or service-role key. With both valu
 
 To keep sheets with the account, run [`supabase/migrations/20261215000000_sheets.sql`](supabase/migrations/20261215000000_sheets.sql) once in the Supabase SQL editor. It makes a `sheets` table where each person can read, add and delete only their own rows. Signed in, the site pulls your saved sheets into this browser, sends it the ones it lacks, and does the same after every sheet you hand in. If the table is missing or the connection fails, your sheets stay in the browser and nothing is lost.
 
+Run [`supabase/migrations/20261215000100_profiles.sql`](supabase/migrations/20261215000100_profiles.sql) too if you want the exam date you typed to follow the account. When the browser and the account disagree, the newer change wins. The candidate details on the question paper are never sent anywhere.
+
 ## Layout
 
 | Folder | What it is |

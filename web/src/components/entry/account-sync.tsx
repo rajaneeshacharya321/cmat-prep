@@ -3,14 +3,17 @@
 import { useEffect } from "react";
 
 import { watchSheets } from "@/lib/desk";
+import { watchExamDate } from "@/lib/exam-date";
+import { syncProfile } from "@/lib/profile-sync-client";
+import { syncSheets } from "@/lib/sheet-sync-client";
 import { createBrowserAuthClient } from "@/lib/supabase/browser";
 import { authConfig } from "@/lib/supabase/config";
-import { syncSheets } from "@/lib/sheet-sync-client";
 
-// Draws nothing. While someone is signed in it keeps their sheets in step with
-// their account: once at sign-in, after every sheet they hand in, and when the
-// connection comes back. With accounts off, or signed out, it does nothing.
-export function SheetSync() {
+// Draws nothing. While someone is signed in it keeps their sheets and exam date
+// in step with their account: once at sign-in, after every change here, and
+// when the connection comes back. With accounts off, or signed out, it does
+// nothing.
+export function AccountSync() {
   useEffect(() => {
     const config = authConfig();
     if (!config) return;
@@ -32,6 +35,7 @@ export function SheetSync() {
         do {
           again = false;
           await syncSheets(supabase, userId);
+          if (userId) await syncProfile(supabase, userId);
         } while (again && !stopped && userId);
       } finally {
         running = false;
@@ -44,13 +48,15 @@ export function SheetSync() {
       // Supabase's own advice: do not call it from inside this callback.
       setTimeout(() => void run(), 0);
     });
-    const stopWatching = watchSheets(onChange);
+    const stopSheets = watchSheets(onChange);
+    const stopExamDate = watchExamDate(onChange);
     window.addEventListener("online", onChange);
 
     return () => {
       stopped = true;
       data.subscription.unsubscribe();
-      stopWatching();
+      stopSheets();
+      stopExamDate();
       window.removeEventListener("online", onChange);
     };
   }, []);

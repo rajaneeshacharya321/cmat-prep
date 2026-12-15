@@ -5,7 +5,7 @@ import {
   Source_Serif_4,
   Space_Mono,
 } from "next/font/google";
-import { SheetSync } from "@/components/entry/sheet-sync";
+import { AccountSync } from "@/components/entry/account-sync";
 import "./globals.css";
 
 const bricolage = Bricolage_Grotesque({
@@ -43,7 +43,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${bricolage.variable} ${caveat.variable} ${spaceMono.variable} ${sourceSerif.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <SheetSync />
+        <AccountSync />
         {children}
       </body>
     </html>

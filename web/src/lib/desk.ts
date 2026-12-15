@@ -23,7 +23,10 @@ export const DAILY_GOAL = 10;
 // Bubbles in one weak-spot row.
 export const SPOT_BUBBLES = 5;
 // The week and the streak are counted from the sheets, so keep plenty.
-const KEEP = 100;
+export const SHEET_KEEP = 100;
+// Fired on this page whenever the saved sheets change, so the desk and the
+// account sync can follow without a reload. Other tabs send "storage" instead.
+export const SHEETS_EVENT = "cmat:sheets";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -92,15 +95,37 @@ export function readSheetsRaw(): string {
   }
 }
 
+// Calls `onChange` when the saved sheets change, here or in another tab.
+export function watchSheets(onChange: () => void): () => void {
+  window.addEventListener(SHEETS_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(SHEETS_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+// Replaces the saved sheets. True when they were kept.
+export function writeSheets(sheets: readonly Sheet[]): boolean {
+  try {
+    localStorage.setItem(
+      SHEETS_KEY,
+      JSON.stringify(sheets.slice(0, SHEET_KEEP)),
+    );
+    window.dispatchEvent(new Event(SHEETS_EVENT));
+    return true;
+  } catch {
+    // Storage is blocked: the sheets are not kept.
+    return false;
+  }
+}
+
 // True when the sheet was kept.
 export function saveSheet(sheet: Sheet): boolean {
   try {
     const sheets = parseSheets(localStorage.getItem(SHEETS_KEY));
-    const next = [sheet, ...sheets].slice(0, KEEP);
-    localStorage.setItem(SHEETS_KEY, JSON.stringify(next));
-    return true;
+    return writeSheets([sheet, ...sheets]);
   } catch {
-    // Storage is blocked: the sheet is not kept.
     return false;
   }
 }

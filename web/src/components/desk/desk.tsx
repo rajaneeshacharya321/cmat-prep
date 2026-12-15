@@ -9,6 +9,7 @@ import {
   dayLabel,
   parseSheets,
   readSheetsRaw,
+  watchSheets,
   type Sheet,
   SPOT_BUBBLES,
   spotFill,
@@ -260,7 +261,7 @@ function WeakCard({ sheets }: { sheets: Sheet[] }) {
 // Your desk (D-037): the working page. Everything on it comes from the sheets
 // saved in this browser until accounts exist (D-038).
 export function Desk() {
-  const raw = useSyncExternalStore(never, readSheetsRaw, () => null);
+  const raw = useSyncExternalStore(watchSheets, readSheetsRaw, () => null);
   const rawAttempt = useSyncExternalStore(never, readAttemptRaw, () => null);
   const now = useSyncExternalStore(watchClock, minute, () => 0);
   // The show also runs on devices that ask for less motion, unless the visitor

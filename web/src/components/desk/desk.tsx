@@ -31,6 +31,8 @@ import {
 import { formatClock, SAMPLE_PAPER_ID, samplePaper } from "@/lib/sample-test";
 import { Scribble } from "../look/scribble";
 import { DateNote } from "./date-note";
+import { NotebookCard } from "./notebook-card";
+import { PlanCard } from "./plan-card";
 import "./desk.css";
 
 const never = () => () => {};
@@ -300,12 +302,14 @@ export function Desk() {
           <div className="desk-grid">
             <div className="desk-col">
               {attempt && <ContinueCard attempt={attempt} />}
+              <NotebookCard now={now} />
               <SheetsCard sheets={sheets} now={now} />
             </div>
             <div className="desk-col">
               <TodayCard sheets={sheets} now={now} />
               <WeekCard sheets={sheets} now={now} />
               <WeakCard sheets={sheets} />
+              <PlanCard sheets={sheets} now={now} />
               <DateNote now={now} />
             </div>
           </div>

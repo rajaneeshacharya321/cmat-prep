@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { SampleTest } from "@/components/test/sample-test";
+import { brand } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  title: "Sample test",
+  title: `Sample test | ${brand.name}`,
   robots: { index: false },
 };
 

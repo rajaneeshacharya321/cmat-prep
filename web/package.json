@@ -13,7 +13,10 @@
     "format:check": "prettier --check .",
     "content:check": "tsx scripts/content-check.ts",
     "content:import": "tsx scripts/content-import.ts",
-    "content:stats": "tsx scripts/content-stats.ts"
+    "content:stats": "tsx scripts/content-stats.ts",
+    "content:seed": "tsx scripts/content-seed.ts",
+    "content:mock": "tsx scripts/content-mock.ts",
+    "content:review": "tsx scripts/content-review.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -31,6 +34,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^26.6.12",
     "@types/react": "^19",

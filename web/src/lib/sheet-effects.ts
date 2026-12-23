@@ -35,6 +35,39 @@ export function drawDelay(index: number, plan: Plan = BASE_PLAN): number {
   return index * plan.slot + (plan.slot - plan.draw);
 }
 
+// The whole test-page show (join, camera lift, laser, red pen, stamp) must end
+// inside this time, however many rows the sheet has (D-033, T-119: a 100 row
+// sheet in under 10 s). Short sheets keep their base pace; only a show that
+// would run over gets a shorter laser pass and a faster pen.
+export const SHOW_BUDGET = 9500;
+const MIN_SCAN = 1600;
+// The pen's last stroke needs a moment to dry before the camera moves on.
+const INK_TAIL = 200;
+
+export type ShowPlan = { plan: Plan; scan: number };
+
+// "fixed" is everything that does not shrink: waiting, joining, the lift, the
+// two rewinds and the stamp. "wantedScan" is the laser time the sheet's height
+// asks for. Returns the pen pace and the laser time that fit the budget.
+export function showPlan(
+  count: number,
+  wantedScan: number,
+  pen: boolean,
+  fixed: number,
+): ShowPlan {
+  const avail = SHOW_BUDGET - fixed;
+  const ink = pen && count > 0 ? count * TIMING.slot + INK_TAIL : INK_TAIL;
+  if (wantedScan + ink <= avail) return { plan: BASE_PLAN, scan: wantedScan };
+  const scan = Math.min(
+    wantedScan,
+    Math.max(MIN_SCAN, Math.round(avail * 0.4)),
+  );
+  if (!pen || count <= 0) return { plan: BASE_PLAN, scan };
+  const slot = Math.max(8, Math.floor((avail - scan - INK_TAIL) / count));
+  if (slot >= TIMING.slot) return { plan: BASE_PLAN, scan };
+  return { plan: { slot, draw: Math.max(4, Math.floor(slot * 0.6)) }, scan };
+}
+
 export type Camera = { y: number; scale: number; rx: number; rz: number };
 
 type Box = { top: number; width: number; height: number };

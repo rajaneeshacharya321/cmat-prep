@@ -38,6 +38,11 @@ describe("scan strip camera", () => {
     }
   });
 
+  it("never zooms out too far to read on a short screen", () => {
+    const view = { width: 844, height: 390 };
+    expect(homeShot(0, 760, view).scale).toBe(0.72);
+  });
+
   it("shows the corner the stamp lands on at the top stop", () => {
     for (const view of views) {
       const strip = stripFor(view);

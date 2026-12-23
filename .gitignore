@@ -17,3 +17,6 @@ Thumbs.db
 # the real question bank never goes into the public repo (D-019, D-010)
 content/bank/
 content/drafts/
+
+# generated seed SQL holds answer keys; never commit it
+web/seed*.sql

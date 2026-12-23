@@ -23,3 +23,8 @@
     stroke-dashoffset: 0;
   }
 }
+
+/* The visitor asked for no motion: the strokes are simply there (D-028). */
+.ex[data-quiet="true"] .scrib path {
+  animation: none;
+}

@@ -1,6 +1,8 @@
 import type { CSSProperties } from "react";
 
+import { Scribble } from "@/components/look/scribble";
 import type { OmrLayout } from "@/lib/omr-sheet";
+import { rovingGroup, stopIndex } from "@/lib/roving";
 import { paletteState } from "@/lib/sample-test";
 import { drawDelay, type Plan } from "@/lib/sheet-effects";
 
@@ -14,6 +16,8 @@ type Props = {
   ranks: readonly number[];
   plan: Plan;
   answers: readonly (number | null)[];
+  // The seed of each question's scribble: a new one for every fill (T-126).
+  seeds: readonly number[];
   flags: readonly boolean[];
   seen: readonly boolean[];
   keys: readonly number[];
@@ -38,6 +42,7 @@ export function OmrSheet({
   ranks,
   plan,
   answers,
+  seeds,
   flags,
   seen,
   keys,
@@ -74,6 +79,7 @@ export function OmrSheet({
                   data-flash={question === flash}
                   data-mark={marked ? (right ? "right" : "wrong") : undefined}
                   key={row}
+                  {...rovingGroup}
                   style={
                     {
                       "--d": `${drawDelay(ranks[question], plan)}ms`,
@@ -84,6 +90,7 @@ export function OmrSheet({
                   <button
                     type="button"
                     className="omr-no"
+                    tabIndex={open ? -1 : 0}
                     aria-label={`Go to question ${question + 1}`}
                     onClick={() => onJump(question)}
                   >
@@ -95,6 +102,8 @@ export function OmrSheet({
                       className="omr-b"
                       key={letter}
                       data-o={option}
+                      data-first={option === 0}
+                      tabIndex={stopIndex(option, answers[question])}
                       data-key={showKeys && keys[question] === option}
                       aria-label={`Question ${question + 1}, option ${letter}`}
                       aria-pressed={answers[question] === option}
@@ -104,6 +113,12 @@ export function OmrSheet({
                       }
                     >
                       {letter}
+                      {answers[question] === option && (
+                        <Scribble
+                          key={seeds[question]}
+                          seed={seeds[question]}
+                        />
+                      )}
                     </button>
                   ))}
                   <span className="omr-mk" aria-hidden="true">

@@ -165,7 +165,7 @@ function readHeader(raw: string[], problems: Problems): string[] | null {
     problems.add(
       1,
       null,
-      'the first row is not comma separated: save the sheet as "CSV (comma delimited)"',
+      'the first row is not comma separated: save the sheet as "CSV UTF-8 (comma delimited)"',
     );
     return null;
   }
@@ -327,6 +327,40 @@ function checkStrayCells(item: Item, problems: Problems) {
   }
 }
 
+/** "2-Jan" or "Jan-25": what Excel shows after it reads "1/2" as a date. */
+const EXCEL_DATE =
+  /^(\d{1,2}-(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)-\d{2})$/i;
+
+/** What a spreadsheet does to a sheet without saying so. */
+function checkSpreadsheetDamage(sheets: SheetRow[], problems: Problems) {
+  for (const sheet of sheets) {
+    for (const [column, value] of Object.entries(sheet.cells)) {
+      // A file saved in an old encoding holds "?" for each letter it lost.
+      if (value.includes("???")) {
+        problems.add(
+          sheet.row,
+          column,
+          'has "???": letters were lost, so save the sheet as "CSV UTF-8 (comma delimited)"',
+        );
+      } else if (
+        (column.startsWith("option_") || column === "answer") &&
+        EXCEL_DATE.test(value)
+      ) {
+        problems.add(
+          sheet.row,
+          column,
+          `"${value}" looks like a fraction or ratio that Excel turned into a date: format the cell as Text and type it again (write a real date in words)`,
+        );
+      }
+    }
+  }
+}
+
+/** Columns with a fixed list of values: "Verbal" and "verbal" are the same there. */
+const LIST_COLUMNS = ["section", "language", "source_kind", "status"];
+const comparable = (column: string, value: string) =>
+  LIST_COLUMNS.includes(column) ? squash(value) : value;
+
 function mergeRecordColumns(
   sheets: SheetRow[],
   problems: Problems,
@@ -340,7 +374,9 @@ function mergeRecordColumns(
       if (!(column in merged)) {
         merged[column] = value;
         firstRow[column] = sheet.row;
-      } else if (merged[column] !== value) {
+      } else if (
+        comparable(column, merged[column]) !== comparable(column, value)
+      ) {
         problems.add(
           sheet.row,
           column,
@@ -385,7 +421,7 @@ function explanationOf(
   const explanation: Record<string, unknown> = {
     answer_line: cell(sheet, "answer_line"),
     method: cell(sheet, "method")
-      .split(/\r?\n/)
+      .split(/\r\n?|\n/)
       .map((step) => step.trim())
       .filter((step) => step !== ""),
   };
@@ -563,6 +599,7 @@ export function planImport(
 
   const sheets = readRows(grid.rows, header, problems);
   const items = groupRows(sheets, problems);
+  checkSpreadsheetDamage(sheets, problems);
   if (sheets.length === 0 && problems.list.length === 0) {
     problems.add(null, null, "there are no question rows below the first row");
   }

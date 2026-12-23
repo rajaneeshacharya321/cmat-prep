@@ -1,0 +1,9 @@
+{
+  "slug": "dev-roundtrip",
+  "title": "Dev round-trip test (not an exam format)",
+  "duration_minutes": 10,
+  "marks_per_correct": 1,
+  "marks_lost_per_wrong": 0,
+  "published": true,
+  "questions": ["QA-0001", "QA-0003", "QA-0004", "QS-0001"]
+}

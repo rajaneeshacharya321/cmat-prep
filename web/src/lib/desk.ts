@@ -32,6 +32,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+
+const isTime = (value: unknown): value is number =>
+  typeof value === "number" && !Number.isNaN(new Date(value).getTime());
+
 function readPart(value: unknown): Part | null {
   if (!isRecord(value)) return null;
   const { category, right, total } = value;
@@ -48,11 +54,8 @@ function readPart(value: unknown): Part | null {
 function readSheet(value: unknown): Sheet | null {
   if (!isRecord(value)) return null;
   const { at, score, total, weakest, answered, parts, name } = value;
-  if (
-    typeof at !== "number" ||
-    typeof score !== "number" ||
-    typeof total !== "number"
-  ) {
+  // JSON reads 1e999 as Infinity, and a time past what a Date holds has no day.
+  if (!isTime(at) || !isFiniteNumber(score) || !isFiniteNumber(total)) {
     return null;
   }
   const sheet: Sheet = {
@@ -61,7 +64,7 @@ function readSheet(value: unknown): Sheet | null {
     total,
     weakest: typeof weakest === "string" ? weakest : null,
   };
-  if (typeof answered === "number") sheet.answered = answered;
+  if (isFiniteNumber(answered)) sheet.answered = answered;
   if (typeof name === "string") sheet.name = name;
   if (Array.isArray(parts)) {
     const read = parts
@@ -263,12 +266,23 @@ export function streakLine(run: Streak): string {
   return `${run.days} ${run.days === 1 ? "day" : "days"} in a row. Today makes ${run.days + 1}.`;
 }
 
+function possible({ right, total }: Part): boolean {
+  return (
+    Number.isInteger(right) &&
+    Number.isInteger(total) &&
+    right >= 0 &&
+    right <= total
+  );
+}
+
 // The categories of your latest sheets that have results, weakest first. The
 // list is newest first, so the latest are at the front.
 export function weakSpots(sheets: readonly Sheet[], last = 5): Part[] {
   const tally = new Map<string, Part>();
   for (const sheet of sheets.filter((item) => item.parts).slice(0, last)) {
     for (const part of sheet.parts ?? []) {
+      // An edited browser store can hold counts no sheet can have.
+      if (!possible(part)) continue;
       const spot = tally.get(part.category) ?? {
         category: part.category,
         right: 0,

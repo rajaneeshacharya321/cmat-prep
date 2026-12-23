@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useState, type FormEvent, type MouseEvent } from "react";
 
-import { createBrowserAuthClient } from "@/lib/supabase/browser";
 import { authConfig } from "@/lib/supabase/config";
+import { loadBrowserAuthClient } from "@/lib/supabase/session";
 
 import { GoogleButton } from "./google-button";
 
@@ -21,48 +21,50 @@ export function SignInOptions() {
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
 
-  function client() {
-    const config = authConfig();
-    return config ? createBrowserAuthClient(config) : null;
-  }
-
   function redirectTo() {
     return `${window.location.origin}/auth/callback?next=/dashboard`;
   }
 
   async function google(event: MouseEvent<HTMLAnchorElement>) {
-    const supabase = client();
-    if (!supabase) return;
+    const config = authConfig();
+    if (!config) return;
+    // Before any await, or the link would already have been followed.
     event.preventDefault();
     setStatus({ kind: "sending" });
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: redirectTo() },
-    });
-    if (error)
+    try {
+      const supabase = await loadBrowserAuthClient(config);
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: redirectTo() },
+      });
+      if (error) throw error;
+    } catch {
       setStatus({
         kind: "error",
         text: "Google sign-in did not start. Try again.",
       });
+    }
   }
 
   async function emailLink(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const supabase = client();
-    if (!supabase || !email.trim()) return;
+    const config = authConfig();
+    if (!config || !email.trim()) return;
     setStatus({ kind: "sending" });
-    const { error } = await supabase.auth.signInWithOtp({
-      email: email.trim(),
-      options: { emailRedirectTo: redirectTo() },
-    });
-    setStatus(
-      error
-        ? {
-            kind: "error",
-            text: "The email link was not sent. Check the address and try again.",
-          }
-        : { kind: "sent" },
-    );
+    try {
+      const supabase = await loadBrowserAuthClient(config);
+      const { error } = await supabase.auth.signInWithOtp({
+        email: email.trim(),
+        options: { emailRedirectTo: redirectTo() },
+      });
+      if (error) throw error;
+      setStatus({ kind: "sent" });
+    } catch {
+      setStatus({
+        kind: "error",
+        text: "The email link was not sent. Check the address and try again.",
+      });
+    }
   }
 
   return (
@@ -98,6 +100,9 @@ export function SignInOptions() {
       </p>
       <p className="entry-back">
         <Link href="/dashboard">Continue as a guest</Link>
+      </p>
+      <p className="entry-back">
+        <Link href="/account">Download or delete your data</Link>
       </p>
     </>
   );

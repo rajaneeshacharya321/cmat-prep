@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
-import {
-  Bricolage_Grotesque,
-  Caveat,
-  Source_Serif_4,
-  Space_Mono,
-} from "next/font/google";
+import { Bricolage_Grotesque, Caveat, Space_Mono } from "next/font/google";
 import { AccountSync } from "@/components/entry/account-sync";
+import { brand } from "@/lib/brand";
+import { createPageMetadata, siteUrl } from "@/lib/seo";
 import "./globals.css";
 
 const bricolage = Bricolage_Grotesque({
@@ -24,23 +21,21 @@ const spaceMono = Space_Mono({
   weight: ["400", "700"],
 });
 
-// The reading face of the question paper (D-049).
-const sourceSerif = Source_Serif_4({
-  variable: "--font-source-serif",
-  subsets: ["latin"],
-});
-
+// No path here: every page inherits this, and only the home page is "/".
 export const metadata: Metadata = {
-  title: "CMAT preparation for Nepal",
-  description:
-    "We are building free practice and mock tests for the Tribhuvan University CMAT. Nothing here is ready to use yet.",
+  ...(siteUrl ? { metadataBase: siteUrl } : {}),
+  ...createPageMetadata({
+    title: `${brand.name} | CMAT preparation for Nepal`,
+    description:
+      "A developing CMAT preparation resource for students in Nepal, with practice and mock-test tools taking shape.",
+  }),
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${bricolage.variable} ${caveat.variable} ${spaceMono.variable} ${sourceSerif.variable} h-full antialiased`}
+      className={`${bricolage.variable} ${caveat.variable} ${spaceMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <AccountSync />

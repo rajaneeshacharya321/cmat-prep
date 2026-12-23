@@ -16,7 +16,13 @@ import {
 import { gradeSheet, type DemoQuestion } from "@/lib/home-demo";
 import { scrollBehavior } from "@/lib/motion";
 import { PER_PAGE } from "@/lib/sample-test";
-import { drawDelay, penFrames, TIMING, type Plan } from "@/lib/sheet-effects";
+import {
+  drawDelay,
+  penFrames,
+  showPlan,
+  TIMING,
+  type Plan,
+} from "@/lib/sheet-effects";
 import { playSound } from "@/lib/sound";
 import {
   homeShot,
@@ -58,7 +64,8 @@ const JOIN = 520;
 // The camera goes back up between the laser and the pen, and for the stamp.
 const REWIND = 700;
 const EASE = "cubic-bezier(0.3, 0.7, 0.2, 1)";
-// The home page's pace: a long sheet does not make the pen hurry.
+// The base pace. A long sheet gets a faster pen and a shorter laser pass so the
+// whole show ends inside SHOW_BUDGET (D-033, T-119); a short one keeps this.
 const PACE: Plan = { slot: TIMING.slot, draw: TIMING.draw };
 const WHO = [
   ["Name", "name"],
@@ -100,6 +107,8 @@ export function ScanStrip({
   const [sweep, setSweep] = useState(0);
   // Right answers the pen has reached, for the live score.
   const [count, setCount] = useState(0);
+  // The pen pace of this show, worked out once the strip is measured.
+  const [pace, setPace] = useState<Plan>(PACE);
   const stripRef = useRef<HTMLElement>(null);
   const penRef = useRef<HTMLSpanElement>(null);
   const stage = useRef<Stage | null>(null);
@@ -186,26 +195,38 @@ export function ScanStrip({
       const { top, bottom } = reach(set.strip, set.view);
       // The notes open one by one under the pen, so the stops are worked out
       // on the sheet as it will be by then.
+      const { scale } = homeShot(0, set.strip.width, set.view);
+      const lead = 12 + (set.view.height * 0.25) / scale;
       let grown = 0;
       const centres = questionsIn(strip).map(({ item, more }) => {
         const y = placeIn(item, strip).y + grown;
         grown += more;
-        return y + (item.offsetHeight + more) / 2;
+        // the middle of the question, but never so far down a tall one that
+        // the pen, at its top, leaves the screen
+        return y + Math.min((item.offsetHeight + more) / 2, lead);
       });
       const full = {
         width: set.strip.width,
         height: set.strip.height + grown,
       };
-      const ink = pen ? centres.length * PACE.slot + 200 : 200;
+      const shown = showPlan(
+        centres.length,
+        sweepTime(set.strip.height),
+        pen,
+        WAIT + JOIN + TIMING.lift + 2 * REWIND + TIMING.stamp,
+      );
+      const plan = shown.plan;
+      setPace(plan);
+      const ink = pen ? centres.length * plan.slot + 200 : 200;
       const stops = pen
-        ? markKeys(centres, PACE, ink, full, set.view)
+        ? markKeys(centres, plan, ink, full, set.view)
         : [
             { offset: 0, focus: top },
             { offset: 1, focus: top },
           ];
       const first = stops[0].focus;
       const last = stops[stops.length - 1].focus;
-      const scan = sweepTime(set.strip.height);
+      const scan = shown.scan;
       const rewinding = TIMING.lift + scan;
       const marking = rewinding + REWIND;
       const stamping = marking + ink;
@@ -245,9 +266,9 @@ export function ScanStrip({
         move(stops, ink);
       });
       questions.forEach((item, i) => {
-        if (pen) later(marking + drawDelay(i, PACE), () => playSound("mark"));
+        if (pen) later(marking + drawDelay(i, plan), () => playSound("mark"));
         if (answers[i] !== item.answer) return;
-        const inked = pen ? drawDelay(i, PACE) + PACE.draw : 0;
+        const inked = pen ? drawDelay(i, plan) + plan.draw : 0;
         later(marking + inked, () => setCount((n) => n + 1));
       });
       later(stamping, () => {
@@ -303,7 +324,7 @@ export function ScanStrip({
       grown += more;
       return mark;
     });
-    const { frames, duration } = penFrames(marks, strip.offsetWidth + 40, PACE);
+    const { frames, duration } = penFrames(marks, strip.offsetWidth + 40, pace);
     const animation = tool.animate(
       frames.map((frame) => ({
         transform: `translate3d(${frame.x}px, ${frame.y}px, 4px)`,
@@ -312,7 +333,7 @@ export function ScanStrip({
       { duration, fill: "forwards" },
     );
     return () => animation.cancel();
-  }, [phase, pen, answers, questions]);
+  }, [phase, pen, answers, questions, pace]);
 
   const leaves = Array.from(
     { length: Math.ceil(questions.length / PER_PAGE) },
@@ -373,9 +394,9 @@ export function ScanStrip({
                   )}
                   style={
                     {
-                      "--a": `${pen ? i * PACE.slot : 0}ms`,
-                      "--d": `${pen ? drawDelay(i, PACE) : 0}ms`,
-                      "--draw": `${pen ? PACE.draw : 10}ms`,
+                      "--a": `${pen ? i * pace.slot : 0}ms`,
+                      "--d": `${pen ? drawDelay(i, pace) : 0}ms`,
+                      "--draw": `${pen ? pace.draw : 10}ms`,
                     } as CSSProperties
                   }
                 >

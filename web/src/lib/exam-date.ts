@@ -4,6 +4,16 @@
 export const EXAM_DATE_KEY = "cmat-exam-date";
 export const EXAM_DATE_AT_KEY = "cmat-exam-date-at";
 
+// The AD days the desk can also write in BS: the converter covers BS 2000 to
+// 2090 and throws outside it, which would break the desk for good once saved.
+export const EXAM_DATE_MIN = "1944-01-01";
+export const EXAM_DATE_MAX = "2033-12-31";
+
+export function usableExamDate(date: string | null): boolean {
+  if (date === null || dayOf(date) === null) return false;
+  return date >= EXAM_DATE_MIN && date <= EXAM_DATE_MAX;
+}
+
 // Which calendar the student typed it in last: the boxes open in that one.
 export type Calendar = "bs" | "ad";
 
@@ -68,7 +78,7 @@ export function watchExamDate(notify: () => void) {
 export function readExamDate(): string | null {
   try {
     const value = localStorage.getItem(EXAM_DATE_KEY);
-    return dayOf(value) === null ? null : value;
+    return usableExamDate(value) ? value : null;
   } catch {
     return null;
   }
@@ -90,9 +100,19 @@ export function readExamDateAt(): number {
   }
 }
 
+// The stored date and its moment, to see whether a write changed anything.
+function storedExamDate(): string {
+  try {
+    return `${localStorage.getItem(EXAM_DATE_KEY)} ${localStorage.getItem(EXAM_DATE_AT_KEY)}`;
+  } catch {
+    return "";
+  }
+}
+
 // Sets the date and the moment it was changed. The account sync calls this
 // with the account's own moment; saveExamDate calls it with now.
 export function applyExamDate(date: string | null, at: number) {
+  const before = storedExamDate();
   try {
     if (date === null) localStorage.removeItem(EXAM_DATE_KEY);
     else localStorage.setItem(EXAM_DATE_KEY, date);
@@ -100,5 +120,8 @@ export function applyExamDate(date: string | null, at: number) {
   } catch {
     // Storage is blocked: the note stays empty.
   }
+  // Nothing changed, nothing to tell: the account sync listens here, and a
+  // browser that cannot store would make it pull the same date without end.
+  if (storedExamDate() === before) return;
   listeners.forEach((notify) => notify());
 }

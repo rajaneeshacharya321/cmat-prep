@@ -46,6 +46,14 @@ export function parseCsv(input: string): CsvRead {
     } else if (char === "\n" || char === "\r") {
       if (char === "\r" && text[i + 1] === "\n") i += 1;
       endRow();
+    } else if (quotedField && char !== " " && char !== "\t") {
+      // `"say "no" twice"` would otherwise lose a quote without a word.
+      return {
+        ok: false,
+        row: rows.length + 1,
+        message:
+          "there is text after a closing quote (write a quote inside a quoted cell twice)",
+      };
     } else {
       field += char;
     }

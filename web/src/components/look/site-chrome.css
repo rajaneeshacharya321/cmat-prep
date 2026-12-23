@@ -260,3 +260,65 @@
     padding-left: 0 !important;
   }
 }
+
+/* phones: the test bar stays two rows, Menu and Exit test above the tools */
+@media (max-width: 520px) {
+  .tb[data-mode="test"] {
+    gap: 6px 8px;
+  }
+
+  .tb[data-mode="test"] .tb-tools {
+    flex-basis: 100%;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .tb[data-mode="test"] .tb-tools :is(button, summary) {
+    padding: 0 10px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .tb[data-mode="test"] .tb-tools .sound {
+    flex: none;
+    padding: 0;
+  }
+
+  .tb[data-mode="test"] .tb-tools b {
+    font-size: 1.15rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .tb[data-mode="test"] {
+    padding-inline: 8px;
+  }
+
+  .tb[data-mode="test"] .tb-tools {
+    gap: 4px;
+  }
+
+  .tb[data-mode="test"] .tb-tools :is(button, summary) {
+    padding: 0 7px;
+    font-size: 11px;
+  }
+}
+
+/* 320 px (WCAG reflow): the test tools may take a second line */
+@media (max-width: 340px) {
+  .tb[data-mode="test"] .tb-tools {
+    flex-wrap: wrap;
+  }
+}
+
+/* phones: the settings stay inside the window wherever their button lands */
+@media (max-width: 520px) {
+  .tb[data-mode="test"] .ex-menu {
+    position: fixed;
+    top: auto;
+    right: 8px;
+    left: 8px;
+    width: auto;
+  }
+}

@@ -11,6 +11,34 @@ web/src/lib/question-schema.ts. Check the files from web/ with
   same check still reads them.
 - templates/import-template.csv is the spreadsheet template (see below).
 
+`content:check` also prints `warn` lines about style (docs/CONTENT.md section
+4): "all of the above" options, a right option that gives itself away by length,
+uneven answer letters, the same number or the same why_not twice, and broken
+characters. They do not fail the check. Read each one and fix what is wrong.
+
+## Blind solve and review
+
+Run these from web/. Sheets are Markdown files in content/drafts/review/ (git
+ignores them; expert sheets hold the keys). A sheet is never written over.
+
+1. `npm run content:review -- blind` lists the self_checked questions without
+   keys (`--status draft` for others). The solver writes after `Answer:`.
+2. `npm run content:review -- score <sheet>` compares the answers with the keys.
+   Fix or drop a mismatch. With `--solver "Name"` (not the author) a
+   self_checked record whose questions all match becomes blind_solved.
+3. `npm run content:review -- expert` lists the blind_solved questions with keys
+   and explanations. The reviewer writes `ok` or `fix` after `Verdict:`.
+4. `npm run content:review -- apply <sheet> --reviewer "Full Name"` marks the
+   records whose questions all say ok as expert_reviewed, with that name and
+   today's date (`--date` for another day). Only a named human reviews (D-018).
+
+5. `npm run content:review -- publish QA-0007 QS-0002` (or `--all`) publishes
+   expert_reviewed records. One past its valid_until date or with a style
+   warning is held.
+
+An answer or verdict on a question that changed after the sheet was made is
+refused: make a new sheet.
+
 ## Write questions in a spreadsheet
 
 Run these from web/.
@@ -18,8 +46,11 @@ Run these from web/.
 1. `npm run content:import -- --template my-questions.csv` writes the template
    (the column names and four example rows) to a new file. It never replaces a
    file that exists.
-2. Fill it in with one row per question and save it as "CSV (comma delimited)".
-   The first row holds the column names. An empty optional cell means absent.
+2. Fill it in with one row per question and save it as "CSV UTF-8 (comma
+   delimited)": the other CSV formats lose Nepali text and some symbols. The
+   first row holds the column names. An empty optional cell means absent.
+   In Excel, format the option and answer cells as Text first, or it turns 1/2
+   into the date 2-Jan (the importer refuses that).
 3. You write the ids. `npm run content:stats` prints the next free ones.
 4. `npm run content:import -- my-questions.csv --dry-run` checks everything and
    writes nothing. Without `--dry-run` it writes one file per question (or per

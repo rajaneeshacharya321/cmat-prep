@@ -54,6 +54,8 @@ export type ContentStats = {
   reviewed: number;
   /** Records past their valid_until date that are not retired. */
   expired: ExpiredItem[];
+  /** Records not retired whose date is today or in the next 90 days. */
+  expiring: ExpiredItem[];
   /** The first ids nobody has used, for the author to write into a sheet. */
   nextIds: { question: string; set: string };
 };
@@ -112,8 +114,12 @@ export function computeContentStats(
     topics: [],
     reviewed: 0,
     expired: [],
+    expiring: [],
     nextIds: { question: "", set: "" },
   };
+  const soon = new Date(Date.parse(today) + 90 * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
   const topicCounts = new Map<string, TopicCount>();
   let highestQuestion = 0;
   let highestSet = 0;
@@ -121,6 +127,13 @@ export function computeContentStats(
   for (const file of files) {
     const read = readItems(file);
     if (read === null) {
+      // Its ids are still in use: read them from the text.
+      for (const match of file.text.matchAll(/"id"\s*:\s*"(QA|QS)-(\d+)"/g)) {
+        const number = Number(match[2]);
+        if (match[1] === "QA")
+          highestQuestion = Math.max(highestQuestion, number);
+        else highestSet = Math.max(highestSet, number);
+      }
       stats.skipped += 1;
       continue;
     }
@@ -189,16 +202,10 @@ export function computeContentStats(
         seen.questions += count;
       }
 
-      if (
-        record.valid_until !== undefined &&
-        record.valid_until < today &&
-        record.status !== "retired"
-      ) {
-        stats.expired.push({
-          id: record.id,
-          path: place,
-          validUntil: record.valid_until,
-        });
+      const until = record.valid_until;
+      if (until !== undefined && until <= soon && record.status !== "retired") {
+        const list = until < today ? stats.expired : stats.expiring;
+        list.push({ id: record.id, path: place, validUntil: until });
       }
     }
   }
@@ -210,7 +217,9 @@ export function computeContentStats(
       b.questions - a.questions ||
       a.topic.localeCompare(b.topic),
   );
-  stats.expired.sort((a, b) => a.validUntil.localeCompare(b.validUntil));
+  for (const list of [stats.expired, stats.expiring]) {
+    list.sort((a, b) => a.validUntil.localeCompare(b.validUntil));
+  }
   stats.nextIds = {
     question: nextId("QA", highestQuestion),
     set: nextId("QS", highestSet),
@@ -281,7 +290,7 @@ export function formatContentStats(stats: ContentStats): string {
   const share =
     stats.questions === 0
       ? ""
-      : ` (${Math.round((100 * stats.reviewed) / stats.questions)}%)`;
+      : ` (${Math.floor((100 * stats.reviewed) / stats.questions)}%)`;
   lines.push(
     "",
     `Checked by a named human (expert_reviewed or published): ${stats.reviewed} of ${stats.questions} questions${share}`,
@@ -310,6 +319,15 @@ export function formatContentStats(stats: ContentStats): string {
       `Past valid_until (${stats.expired.length}), hide or renew:`,
     );
     for (const item of stats.expired) {
+      lines.push(
+        `  ${item.id} in ${item.path}: valid until ${item.validUntil}`,
+      );
+    }
+  }
+
+  if (stats.expiring.length > 0) {
+    lines.push("", `Expiring within 90 days (${stats.expiring.length}):`);
+    for (const item of stats.expiring) {
       lines.push(
         `  ${item.id} in ${item.path}: valid until ${item.validUntil}`,
       );

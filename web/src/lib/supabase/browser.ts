@@ -1,7 +1,7 @@
 import { createBrowserClient } from "@supabase/ssr";
 
-import type { AuthConfig } from "./config";
+import { authCookies, type AuthConfig } from "./config";
 
 export function createBrowserAuthClient({ url, key }: AuthConfig) {
-  return createBrowserClient(url, key);
+  return createBrowserClient(url, key, { cookieOptions: authCookies() });
 }

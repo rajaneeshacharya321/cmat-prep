@@ -6,11 +6,13 @@ import type { MouseEvent } from "react";
 import "./entry.css";
 
 // Google's button font. Next has no fallback metrics for it, so none are asked.
+// Not preloaded: it is used by one button, and every page was fetching it (T-171).
 const googleSans = Google_Sans({
   variable: "--font-google-sans",
   subsets: ["latin"],
   weight: "500",
   adjustFontFallback: false,
+  preload: false,
 });
 
 // "Continue with Google" by Google's branding rules (read 13 Dec 2026): the

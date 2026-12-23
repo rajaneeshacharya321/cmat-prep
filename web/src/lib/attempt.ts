@@ -54,7 +54,9 @@ export function parseAttempt(
     const flags = list(record.flags, size, isMark);
     const seen = list(record.seen, size, isMark);
     if (record.paper !== paper || !answers || !flags || !seen) return null;
-    if (typeof left !== "number" || !(left > 0)) return null;
+    // JSON reads 1e999 as Infinity, a clock that would never run out.
+    if (typeof left !== "number" || !Number.isFinite(left) || left <= 0)
+      return null;
     if (typeof exam !== "boolean") return null;
     if (typeof index !== "number" || !Number.isInteger(index)) return null;
     if (index < 0 || index >= size) return null;

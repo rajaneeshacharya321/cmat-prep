@@ -44,6 +44,11 @@ export async function syncProfile(
         { onConflict: "user_id" },
       );
     // Stamp an old date once the account holds it, so it is not sent again.
-    if (!sendError && local.at !== move.at) applyExamDate(move.date, move.at);
+    // Not when the student has changed it while it was being sent.
+    const unchanged =
+      readExamDate() === local.date && readExamDateAt() === local.at;
+    if (!sendError && local.at !== move.at && unchanged) {
+      applyExamDate(move.date, move.at);
+    }
   }
 }

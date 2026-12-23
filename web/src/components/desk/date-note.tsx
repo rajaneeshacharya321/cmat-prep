@@ -14,10 +14,13 @@ import {
   countdown,
   dayOf,
   daysUntil,
+  EXAM_DATE_MAX,
+  EXAM_DATE_MIN,
   readCalendar,
   readExamDate,
   saveCalendar,
   saveExamDate,
+  usableExamDate,
   watchExamDate,
 } from "@/lib/exam-date";
 
@@ -36,7 +39,14 @@ const numbers = (from: number, to: number) =>
 export function DateNote({ now }: { now: number }) {
   const date = useSyncExternalStore(watchExamDate, readExamDate, () => null);
   const [editing, setEditing] = useState(false);
-  const [calendar, setCalendar] = useState<Calendar>("bs");
+  // The calendar used last, until the student presses the other button.
+  const saved = useSyncExternalStore<Calendar>(
+    watchExamDate,
+    readCalendar,
+    () => "bs",
+  );
+  const [chosen, setCalendar] = useState<Calendar | null>(null);
+  const calendar = chosen ?? saved;
   const [picked, setPicked] = useState<BsDay | null>(null);
   const day = dayOf(date);
 
@@ -66,7 +76,7 @@ export function DateNote({ now }: { now: number }) {
           <button
             type="button"
             onClick={() => {
-              setCalendar(readCalendar());
+              setCalendar(null);
               setPicked(null);
               setEditing(true);
             }}
@@ -82,7 +92,7 @@ export function DateNote({ now }: { now: number }) {
               calendar === "bs"
                 ? bsToAd(bs)
                 : new FormData(event.currentTarget).get("date");
-            if (typeof value !== "string" || dayOf(value) === null) return;
+            if (typeof value !== "string" || !usableExamDate(value)) return;
             saveCalendar(calendar);
             saveExamDate(value);
             setEditing(false);
@@ -152,6 +162,8 @@ export function DateNote({ now }: { now: number }) {
               type="date"
               name="date"
               aria-label="Exam date (AD)"
+              min={EXAM_DATE_MIN}
+              max={EXAM_DATE_MAX}
               defaultValue={date ?? ""}
               required
             />

@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 
-import { createBrowserAuthClient } from "@/lib/supabase/browser";
 import { authConfig } from "@/lib/supabase/config";
+import { loadBrowserAuthClient } from "@/lib/supabase/session";
 import { useSignedIn } from "@/lib/supabase/use-signed-in";
 
 // The header's account button. It reads "Sign in" until Supabase reports a
@@ -22,7 +22,7 @@ export function AccountLink({ className }: { className: string }) {
 
   const signOut = async () => {
     const config = authConfig();
-    if (config) await createBrowserAuthClient(config).auth.signOut();
+    if (config) await (await loadBrowserAuthClient(config)).auth.signOut();
   };
 
   return (

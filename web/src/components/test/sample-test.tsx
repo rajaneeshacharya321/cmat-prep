@@ -11,7 +11,9 @@ import {
 } from "@/lib/attempt";
 import { categoryResults, saveSheet, weakestCategory } from "@/lib/desk";
 import { mockFormat, totalQuestions } from "@/lib/exam-settings";
+import { isHeldMarkKey } from "@/lib/held-key";
 import { gradeSheet } from "@/lib/home-demo";
+import { saveAnswers } from "@/lib/mistake-notebook";
 import { readPlay, reducedMotion, watchMotion, watchPlay } from "@/lib/motion";
 import { omrLayout, rowsFor } from "@/lib/omr-sheet";
 import {
@@ -20,10 +22,14 @@ import {
   PER_PAGE,
   SAMPLE_PAPER_ID,
   samplePaper,
+  sheetAnswers,
   sectionOfCategory,
 } from "@/lib/sample-test";
+import { rovingGroup, stopIndex } from "@/lib/roving";
 import { markPlan } from "@/lib/sheet-effects";
 import { playSound } from "@/lib/sound";
+import { nextSeed } from "@/lib/scribble";
+import { hasWork, pressSwitch } from "@/lib/view-switch";
 import {
   defaultSettings,
   readSettings,
@@ -31,6 +37,7 @@ import {
   watchSettings,
 } from "@/lib/test-settings";
 import { PaperPlane } from "../home/paper-plane";
+import { Scribble } from "../look/scribble";
 import { SoundToggle } from "../look/sound-toggle";
 import { SiteChrome } from "../look/site-chrome";
 import { Pencil } from "../look/tools";
@@ -104,6 +111,11 @@ function TestScreen({ attempt }: { attempt: Attempt | null }) {
   const [submitted, setSubmitted] = useState(false);
   const [sure, setSure] = useState(false);
   const [exam, setExam] = useState(attempt?.exam ?? false);
+  // The seed of each question's graphite scribble; a new one for every fill,
+  // so a bubble is never filled the same way twice (T-126, D-039).
+  const [seeds, setSeeds] = useState<number[]>(() =>
+    questions.map((_, i) => i * 13 + 7),
+  );
   const [switching, setSwitching] = useState(false);
   // The question last ticked on the question paper: its OMR row blinks and a
   // line under it points to the sheet (D-049).
@@ -146,6 +158,8 @@ function TestScreen({ attempt }: { attempt: Attempt | null }) {
       answered,
       parts: categoryResults(questions, sheet.answers),
     });
+    // Wrong and blank answers come back for review later (T-072).
+    saveAnswers(sheetAnswers(questions, sheet.answers), Date.now());
   }, [done, submitted, sheet.answers]);
 
   // An unfinished attempt is kept for the desk (T-135). A screen only writes or
@@ -203,6 +217,11 @@ function TestScreen({ attempt }: { attempt: Attempt | null }) {
         playSound("pencil");
       }
     }
+    if (sheet.answers[question] !== option) {
+      setSeeds((all) =>
+        all.map((seed, i) => (i === question ? nextSeed(seed) : seed)),
+      );
+    }
     setSheet((s) => ({
       ...s,
       answers: s.answers.map((a, i) =>
@@ -227,6 +246,7 @@ function TestScreen({ attempt }: { attempt: Attempt | null }) {
       )
         return;
       const key = event.key.toLowerCase();
+      if (isHeldMarkKey(key, event.repeat)) return;
       const option = Math.max("abcd".indexOf(key), "1234".indexOf(key));
       // On the paper pages the current question may be scrolled away: bring it
       // back, so a key never changes a question that cannot be seen.
@@ -259,8 +279,12 @@ function TestScreen({ attempt }: { attempt: Attempt | null }) {
 
   // Switching views starts a new attempt (D-040).
   const toggleView = () => {
-    if (blanks < questions.length && !switching) return setSwitching(true);
-    setExam(!exam);
+    const step = pressSwitch(
+      { exam, asking: switching },
+      hasWork(sheet.answers, sheet.flags),
+    );
+    if (step.kind === "ask") return setSwitching(true);
+    setExam(step.next.exam);
     restart();
   };
 
@@ -354,6 +378,11 @@ function TestScreen({ attempt }: { attempt: Attempt | null }) {
               ? "3D paper view"
               : "Exam view (plain)"}
         </button>
+        {switching && (
+          <button type="button" onClick={() => setSwitching(false)}>
+            Keep this attempt
+          </button>
+        )}
         {!exam && (
           <TestSettingsMenu settings={settings} calm={calm} play={play} />
         )}
@@ -372,11 +401,17 @@ function TestScreen({ attempt }: { attempt: Attempt | null }) {
           <section>
             <p className="ex-meta">{`${exam ? "" : `Sheet row ${rows[index] + 1} · `}Question ${index + 1} of ${questions.length} · ${q.category}`}</p>
             <h1>{q.prompt}</h1>
-            <div className="ex-options">
+            <div
+              className="ex-options"
+              role="group"
+              aria-label="Answers"
+              {...rovingGroup}
+            >
               {q.options.map((text, i) => (
                 <button
                   type="button"
                   key={text}
+                  tabIndex={stopIndex(i, sheet.answers[index])}
                   aria-pressed={sheet.answers[index] === i}
                   onClick={(event) =>
                     choose(i, index, event.currentTarget.querySelector("i"))
@@ -413,6 +448,10 @@ function TestScreen({ attempt }: { attempt: Attempt | null }) {
           </section>
         ) : (
           <section className="ex-pages">
+            <h1 className="sr-only">Sample test question paper</h1>
+            <a href="#ex-answers" className="sr-only focus:not-sr-only">
+              Skip to the answer sheet
+            </a>
             <CandidateCard
               total={questions.length}
               minutes={Math.round(SECONDS / 60)}
@@ -435,11 +474,17 @@ function TestScreen({ attempt }: { attempt: Attempt | null }) {
                         >
                           <p className="ex-meta">{`Question ${i + 1} of ${questions.length} · ${item.category}`}</p>
                           <h2>{item.prompt}</h2>
-                          <div className="ex-options">
+                          <div
+                            className="ex-options"
+                            role="group"
+                            aria-label="Answers"
+                            {...rovingGroup}
+                          >
                             {item.options.map((text, o) => (
                               <button
                                 type="button"
                                 key={text}
+                                tabIndex={stopIndex(o, sheet.answers[i])}
                                 aria-pressed={sheet.answers[i] === o}
                                 onClick={(event) => {
                                   go(i);
@@ -453,7 +498,12 @@ function TestScreen({ attempt }: { attempt: Attempt | null }) {
                                   );
                                 }}
                               >
-                                <i>{"ABCD"[o]}</i>
+                                <i>
+                                  {"ABCD"[o]}
+                                  {sheet.answers[i] === o && (
+                                    <Scribble key={seeds[i]} seed={seeds[i]} />
+                                  )}
+                                </i>
                                 {text}
                               </button>
                             ))}
@@ -479,7 +529,7 @@ function TestScreen({ attempt }: { attempt: Attempt | null }) {
             )}
           </section>
         )}
-        <aside>
+        <aside id="ex-answers" tabIndex={-1}>
           {!exam && (
             <p className="ex-sheethead">
               <b>OMR answer sheet</b>
@@ -512,6 +562,7 @@ function TestScreen({ attempt }: { attempt: Attempt | null }) {
               ranks={ranks}
               plan={plan}
               answers={sheet.answers}
+              seeds={seeds}
               flags={sheet.flags}
               seen={sheet.seen}
               keys={keys}

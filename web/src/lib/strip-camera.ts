@@ -56,6 +56,10 @@ export function restShot(origin: Point): Shot {
   return { ...origin, focus: 0, rx: 0, rz: 0, scale: 1 };
 }
 
+// Below this zoom the print on a short or narrow screen is too small to read
+// (T-169), so the sheet no longer has to fit the screen.
+const MIN_SCALE = 0.72;
+
 // The home page's view of one sheet, with "focus" in the middle of the screen.
 export function homeShot(focus: number, width: number, view: Size): Shot {
   const home = cameraFor(
@@ -69,7 +73,7 @@ export function homeShot(focus: number, width: number, view: Size): Shot {
     focus,
     rx: home.rx,
     rz: home.rz,
-    scale: home.scale,
+    scale: Math.max(home.scale, MIN_SCALE),
   };
 }
 

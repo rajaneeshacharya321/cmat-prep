@@ -13,7 +13,7 @@ import Link from "next/link";
 import "./side-rail.css";
 import "./top-bar.css";
 
-export type RailPlace = "home" | "sample" | "desk" | "sign-in";
+export type RailPlace = "home" | "sample" | "desk" | "sign-in" | "guide";
 
 const later: { name: string; Icon: LucideIcon }[] = [
   { name: "Mock tests", Icon: ClipboardList },

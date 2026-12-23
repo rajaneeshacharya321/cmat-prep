@@ -558,6 +558,16 @@
   outline: 2px solid #c81e1e;
   outline-offset: 2px;
 }
+.ex .ex-palette button:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+.ex .ex-after > a,
+.ex .ex-result > a {
+  display: inline-block;
+  min-height: 24px;
+  padding-block: 4px;
+}
 @media print {
   .ex {
     display: block;

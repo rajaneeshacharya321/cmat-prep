@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { checkContentFiles } from "../src/lib/content-check";
+import { checkContentStyle } from "../src/lib/content-style";
 import {
   formatImportProblem,
   importTemplateCsv,
@@ -68,7 +69,8 @@ if (options.template !== undefined) {
   const target = resolve(options.template);
   if (existsSync(target)) fail(`${target} already exists: choose a new name`);
   mkdirSync(dirname(target), { recursive: true });
-  writeFileSync(target, importTemplateCsv(), "utf8");
+  // The byte order mark tells Excel the file is UTF-8.
+  writeFileSync(target, `\uFEFF${importTemplateCsv()}`, "utf8");
   console.log(`content:import: wrote the template to ${target}`);
   process.exit(0);
 }
@@ -103,6 +105,10 @@ if (clashes.length > 0) {
   fail(
     `these files already exist, nothing was written: ${clashes.map((file) => file.path).join(", ")}`,
   );
+}
+
+for (const { path, message } of checkContentStyle(plan.files)) {
+  console.error(`warn ${path}: ${message}`);
 }
 
 const { summary } = plan;

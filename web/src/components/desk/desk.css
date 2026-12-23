@@ -269,6 +269,67 @@
   box-shadow: 4px 4px 0 var(--print);
 }
 
+/* Study plan (T-073): one ruled line per day. */
+.desk .desk-plan {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.desk .desk-plan li {
+  display: grid;
+  grid-template-columns: 6.5em minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: baseline;
+  padding: 7px 0;
+  border-bottom: 1px dashed #cfc8b8;
+  font-size: 0.85rem;
+}
+.desk .desk-plan li[data-today="true"] b {
+  color: var(--pen);
+}
+
+/* Mistake notebook (T-072): one question to answer again. The mark is a sign
+   as well as a colour. */
+.desk .desk-review p {
+  margin: 0 0 10px;
+}
+.desk .desk-review p small {
+  display: block;
+  opacity: 0.75;
+}
+.desk .desk-review [role="group"] {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.desk .desk-review [role="group"] button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 2px solid var(--print);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.desk .desk-review [role="group"] button[aria-disabled="true"] {
+  cursor: default;
+}
+.desk .desk-review [role="group"] button[data-mark="right"] {
+  border-color: var(--gr);
+  font-weight: 700;
+}
+.desk .desk-review button[data-mark="right"]::after {
+  content: " \2713";
+}
+.desk .desk-review [role="group"] button[data-mark="wrong"] {
+  border-color: var(--pen);
+}
+.desk .desk-review button[data-mark="wrong"]::after {
+  content: " \2717";
+}
+
 /* The one sticky note (D-041): the exam date. */
 .desk .desk-note {
   width: min(250px, 100%);

@@ -17,12 +17,14 @@ function idsOf(record: QuestionRecord): string[] {
 
 /**
  * Case, spacing and sentence punctuation do not make a question different.
- * Math signs and Nepali vowel marks do, so they are kept.
+ * Math signs and Nepali vowel marks do, so they are kept. So are "!" (5! is not
+ * 5), a decimal point, and a comma or colon between digits (1.5 is not 1:5).
  */
 function normalise(value: string): string {
   return value
     .toLowerCase()
-    .replace(/[\s.,;:?!"'()[\]\u201C\u201D\u2018\u2019\u0964\u0965]+/g, " ")
+    .replace(/\.(?!\p{Nd})|(?<!\p{Nd})[,:]|[,:](?!\p{Nd})/gu, " ")
+    .replace(/[\s;?"'()[\]\u201C\u201D\u2018\u2019\u0964\u0965]+/g, " ")
     .trim();
 }
 

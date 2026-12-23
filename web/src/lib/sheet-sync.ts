@@ -75,6 +75,52 @@ export function missingFrom(
   return local.filter((sheet) => !have.has(sheet.at));
 }
 
+// What the server accepts (supabase/migrations/20261220000100_input_limits.sql).
+// One sheet the server refuses would refuse the whole batch it travels in, and
+// then every later sync, so a sheet outside these limits (a hand-edited browser
+// store) is kept here and never sent. The parts limit is the server's 8000
+// bytes of jsonb text with room for the spaces jsonb adds; maxPartsJson counts
+// UTF-8 bytes, since a Devanagari letter takes three.
+export const SHEET_SERVER_LIMITS = {
+  maxTotal: 1000,
+  maxText: 120,
+  maxParts: 50,
+  maxPartsJson: 6000,
+  maxAtMs: 4102444800000,
+} as const;
+
+function isCount(value: number): boolean {
+  return Number.isInteger(value) && value >= 0;
+}
+
+// Postgres stores no NUL character, in text or in jsonb.
+function storable(value: string): boolean {
+  return !value.includes("\u0000");
+}
+
+function fitsText(value: string | undefined | null): boolean {
+  if (value == null) return true;
+  return [...value].length <= SHEET_SERVER_LIMITS.maxText && storable(value);
+}
+
+export function fitsServerLimits(sheet: Sheet): boolean {
+  const { maxTotal, maxParts, maxPartsJson, maxAtMs } = SHEET_SERVER_LIMITS;
+  if (!isCount(sheet.at) || sheet.at > maxAtMs) return false;
+  if (!isCount(sheet.score) || !isCount(sheet.total)) return false;
+  if (sheet.total > maxTotal || sheet.score > sheet.total) return false;
+  if (sheet.answered !== undefined) {
+    if (!isCount(sheet.answered) || sheet.answered > sheet.total) return false;
+  }
+  if (!fitsText(sheet.name) || !fitsText(sheet.weakest)) return false;
+  if (sheet.parts !== undefined) {
+    if (sheet.parts.length > maxParts) return false;
+    if (!sheet.parts.every((part) => storable(part.category))) return false;
+    const json = JSON.stringify(sheet.parts);
+    if (new TextEncoder().encode(json).length > maxPartsJson) return false;
+  }
+  return true;
+}
+
 // True when the merged list is not what this browser already holds.
 export function differs(a: readonly Sheet[], b: readonly Sheet[]): boolean {
   return JSON.stringify(a) !== JSON.stringify(b);

@@ -153,9 +153,16 @@ export function setSound(on: boolean) {
 }
 
 export function watchSound(notify: () => void) {
+  // Muted or unmuted in another tab: read the choice again.
+  function onStorage() {
+    choice = null;
+    notify();
+  }
   watchers.add(notify);
+  window.addEventListener("storage", onStorage);
   return () => {
     watchers.delete(notify);
+    window.removeEventListener("storage", onStorage);
   };
 }
 

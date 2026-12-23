@@ -40,7 +40,7 @@
   padding: 4px 0;
   border: 0;
   background: none;
-  font: 450 18px / 1.35 var(--f-paper);
+  font: 500 18px / 1.35 var(--f-paper);
 }
 
 .ex .ex-page .ex-options i {
@@ -51,16 +51,12 @@
     background-color 0.12s;
 }
 
-/* a bubble fills with ink once the pencil gets there, as on the home sheet */
+/* a bubble is filled by hand (T-126, D-039): quick graphite strokes draw
+   themselves inside it (components/look/scribble); it never pops in */
 .ex .ex-page .ex-options [aria-pressed="true"] i {
-  border-color: var(--gr);
-  background: #fbe3d8;
+  border-color: #25231f;
+  background: transparent;
   color: transparent;
-  box-shadow: inset 0 0 0 15px var(--gr);
-  transition:
-    box-shadow 0.3s 0.2s,
-    color 0.1s 0.4s,
-    border-color 0.1s 0.3s;
 }
 
 .ex[data-quiet="true"] .ex-page .ex-options i {
@@ -118,12 +114,12 @@
 
 .ex .ex-cand-how {
   margin: 0 0 14px;
-  font: 450 17px / 1.45 var(--f-paper);
+  font: 500 17px / 1.45 var(--f-paper);
 }
 
 .ex .ex-cand-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
   gap: 12px 18px;
 }
 
@@ -228,12 +224,11 @@
     background-color 0.12s;
 }
 
+/* the pressed bubble gets no solid fill: the graphite scribble draws itself
+   inside it (T-126, D-039), so it never pops in */
 .ex .omr-b[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 10px #25231f;
-  transition:
-    box-shadow 0.3s 0.2s,
-    color 0.1s 0.4s,
-    border-color 0.1s 0.3s;
+  box-shadow: none;
+  background: transparent;
 }
 
 .ex[data-quiet="true"] .omr-b {

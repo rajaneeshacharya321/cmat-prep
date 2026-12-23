@@ -3,9 +3,11 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { claimBrowserData } from "./browser-owner";
 import { parseSheets, readSheetsRaw, SHEET_KEEP, writeSheets } from "./desk";
 import {
   differs,
+  fitsServerLimits,
   mergeSheets,
   missingFrom,
   rowsToSheets,
@@ -19,6 +21,8 @@ export async function syncSheets(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<void> {
+  // First, so another student's work is gone before anything is read to send.
+  claimBrowserData(userId);
   const { data, error } = await supabase
     .from("sheets")
     .select("*")
@@ -31,7 +35,7 @@ export async function syncSheets(
   const merged = mergeSheets(local, remote);
   if (differs(merged, local)) writeSheets(merged);
 
-  const toSend = missingFrom(merged, remote);
+  const toSend = missingFrom(merged, remote).filter(fitsServerLimits);
   if (toSend.length === 0) return;
   await supabase.from("sheets").upsert(
     toSend.map((sheet) => sheetToRow(sheet, userId)),

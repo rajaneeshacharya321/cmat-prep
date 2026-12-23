@@ -1,0 +1,36 @@
+/* Paper version of a study guide. Scoped with :has() because the stylesheet
+   stays loaded after you move to another page. */
+@media print {
+  /* Browsers leave backgrounds off paper, so dark-theme text would vanish. */
+  :root:has(.guide-doc) {
+    --background: #fff !important;
+    --foreground: #000 !important;
+    --muted-foreground: #333 !important;
+    --border: #999 !important;
+    color-scheme: light !important;
+  }
+
+  body:has(.guide-doc) {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  body:has(.guide-doc) :is(.tb, .rail) {
+    display: none !important;
+  }
+
+  .guide-doc {
+    max-width: none;
+    padding: 0;
+  }
+
+  .guide-doc h2 {
+    break-after: avoid;
+  }
+
+  .guide-doc li {
+    break-inside: avoid;
+  }
+}

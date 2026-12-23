@@ -1,6 +1,7 @@
 // State helpers for the sample test screen (T-013).
 import { paperId } from "./attempt";
 import { demoGroups } from "./home-demo";
+import type { Answered } from "./mistake-notebook";
 import { moreSample } from "./sample-questions";
 
 // The questions the sample test asks, and their fingerprint, so a saved attempt
@@ -9,7 +10,35 @@ export const samplePaper = demoGroups.flatMap((group, i) => [
   ...group,
   ...moreSample[i],
 ]);
-export const SAMPLE_PAPER_ID = paperId(samplePaper.map((item) => item.prompt));
+
+// Saved answers are positions, so changed or reordered options make another
+// paper too, not only changed prompts.
+export function paperOf(
+  items: readonly { prompt: string; options: readonly string[] }[],
+): string {
+  return paperId(
+    items.map((item) => [item.prompt, ...item.options].join("\n")),
+  );
+}
+export const SAMPLE_PAPER_ID = paperOf(samplePaper);
+
+// A sample question's id in the mistake notebook (T-072). It comes from the
+// wording, so a rewritten question starts afresh and reordering changes nothing.
+export function questionId(prompt: string): string {
+  return `sample-${paperId([prompt])}`;
+}
+
+// One submitted sheet as the notebook reads it. A blank counts as wrong.
+export function sheetAnswers(
+  paper: readonly { category: string; prompt: string; answer: number }[],
+  marks: readonly (number | null)[],
+): Answered[] {
+  return paper.map((item, i) => ({
+    id: questionId(item.prompt),
+    category: item.category,
+    correct: marks[i] === item.answer,
+  }));
+}
 
 // Questions on one sheet, on the test screen and in the scan strip (T-143 P5e).
 export const PER_PAGE = 10;

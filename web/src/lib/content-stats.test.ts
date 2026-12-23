@@ -32,6 +32,7 @@ describe("computeContentStats", () => {
       byFolder: {},
       topics: [],
       expired: [],
+      expiring: [],
       nextIds: { question: "QA-0001", set: "QS-0001" },
     });
   });

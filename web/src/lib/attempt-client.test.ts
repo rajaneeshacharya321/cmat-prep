@@ -188,6 +188,26 @@ describe("answers", () => {
       ],
     });
   });
+
+  it("sends cumulative seconds and preserves them on later answer changes", async () => {
+    const { client, calls } = await started([
+      ok({ saved: true, status: "in_progress" }),
+    ]);
+    client.answer(0, 1, false, undefined, 18);
+    client.answer(0, 2, true);
+    expect(await client.flush()).toBe(true);
+    expect(calls[1].body).toEqual({
+      answers: [
+        {
+          position: 0,
+          chosen: 2,
+          flagged: true,
+          secondsSpent: 18,
+          seq: 2,
+        },
+      ],
+    });
+  });
   it("makes no call when nothing waits", async () => {
     const { client, calls } = await started([]);
     expect(await client.flush()).toBe(true);
@@ -250,6 +270,23 @@ describe("answers", () => {
     await client.refresh();
     expect(client.questions[0]).toMatchObject({ chosen: 1, seq: 4 });
     expect(client.questions[1]).toMatchObject({ chosen: 3 });
+  });
+
+  it("does not restore answer fields that conflict with the question kind", async () => {
+    const numeric = { ...question(1), options: [], kind: "numeric" };
+    const f = fake([ok(open({ questions: [question(0), numeric] }))]);
+    const client = createAttemptClient({ fetch: f.fetchLike });
+    await client.resume(ID);
+    client.restore([
+      { position: 0, chosen: 1, flagged: false, seq: 1 },
+      { position: 0, chosen: null, number: 2.5, flagged: false, seq: 2 },
+      { position: 1, chosen: 2, flagged: false, seq: 1 },
+      { position: 1, chosen: null, number: 7.2, flagged: false, seq: 2 },
+    ]);
+    expect(client.changes).toEqual([
+      { position: 0, chosen: 1, flagged: false, seq: 1 },
+      { position: 1, chosen: null, number: 7.2, flagged: false, seq: 2 },
+    ]);
   });
 });
 

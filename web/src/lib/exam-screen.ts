@@ -53,6 +53,8 @@ const MESSAGES: Record<string, string> = {
   not_signed_in: "Sign in to take tests and keep your results.",
   not_found: "That test or attempt was not found.",
   test_expired: "This test is being updated. Try another one for now.",
+  too_many_attempts:
+    "You have started 50 tests in the last 24 hours. Try again tomorrow.",
   rate_limited: "Too many requests. Wait a moment, then try again.",
   offline: "No connection. Check your internet, then try again.",
   network: "No connection. Check your internet, then try again.",

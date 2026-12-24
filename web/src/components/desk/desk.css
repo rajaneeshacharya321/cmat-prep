@@ -124,6 +124,13 @@
   font-size: 0.85rem;
   opacity: 0.8;
 }
+.desk .desk-range {
+  margin: 8px 0 10px;
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
 .desk .desk-row {
   display: flex;
   flex-wrap: wrap;

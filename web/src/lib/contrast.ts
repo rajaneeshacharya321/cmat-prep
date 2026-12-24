@@ -1,9 +1,11 @@
-// WCAG 2.2 contrast for the colour forms used in our CSS: hex and oklch.
+// WCAG 2.2 contrast for the colour forms used in our CSS: hex, oklch and rgb.
 
 export type Rgb = { r: number; g: number; b: number; a: number };
 
 const toLinear = (v: number) =>
   v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+const toSrgb = (v: number) =>
+  v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055;
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
@@ -18,6 +20,37 @@ export function parseColor(value: string): Rgb {
       toLinear(parseInt(full.slice(i, i + 2), 16) / 255),
     );
     return { r, g, b, a: 1 };
+  }
+
+  const modernRgb =
+    /^rgba?\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+)(%)?)?\s*\)$/.exec(
+      text,
+    );
+  if (modernRgb) {
+    const [r, g, b] = [1, 2, 3].map((i) =>
+      toLinear(clamp(Number(modernRgb[i]) / 255)),
+    );
+    const alpha =
+      modernRgb[4] === undefined
+        ? 1
+        : clamp(Number(modernRgb[4]) / (modernRgb[5] === "%" ? 100 : 1));
+    return { r, g, b, a: alpha };
+  }
+
+  const legacyRgb =
+    /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/.exec(
+      text,
+    );
+  if (legacyRgb) {
+    const [r, g, b] = [1, 2, 3].map((i) =>
+      toLinear(clamp(Number(legacyRgb[i]) / 255)),
+    );
+    return {
+      r,
+      g,
+      b,
+      a: legacyRgb[4] === undefined ? 1 : clamp(Number(legacyRgb[4])),
+    };
   }
 
   const ok =
@@ -44,13 +77,54 @@ export function parseColor(value: string): Rgb {
 
 const luminance = (c: Rgb) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
+function over(source: Rgb, backdrop: Rgb): Rgb {
+  const a = source.a + backdrop.a * (1 - source.a);
+  if (a === 0) return { r: 0, g: 0, b: 0, a: 0 };
+
+  const channel = (front: number, back: number) => {
+    const blended =
+      (toSrgb(front) * source.a + toSrgb(back) * backdrop.a * (1 - source.a)) /
+      a;
+    return toLinear(clamp(blended));
+  };
+
+  return {
+    r: channel(source.r, backdrop.r),
+    g: channel(source.g, backdrop.g),
+    b: channel(source.b, backdrop.b),
+    a,
+  };
+}
+
+function ratio(foreground: Rgb, background: Rgb): number {
+  const [hi, lo] = [luminance(foreground), luminance(background)].sort(
+    (p, q) => q - p,
+  );
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 /** Contrast ratio of an opaque text colour on an opaque background. */
 export function contrast(text: string, background: string): number {
   const a = parseColor(text);
   const b = parseColor(background);
   if (a.a < 1 || b.a < 1) throw new Error("Only opaque colours are supported");
-  const [hi, lo] = [luminance(a), luminance(b)].sort((p, q) => q - p);
-  return (hi + 0.05) / (lo + 0.05);
+  return ratio(a, b);
+}
+
+/**
+ * Contrast after compositing foreground over background, with background
+ * first composited over an explicit opaque backdrop using sRGB alpha blending.
+ */
+export function contrastOn(
+  foreground: string,
+  background: string,
+  backdrop: string,
+): number {
+  const base = parseColor(backdrop);
+  if (base.a < 1) throw new Error("Backdrop must be opaque");
+  const surface = over(parseColor(background), base);
+  const ink = over(parseColor(foreground), surface);
+  return ratio(ink, surface);
 }
 
 /** Custom properties of the first rule whose selector line is exactly `selector`. */

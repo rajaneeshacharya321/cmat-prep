@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { logServerError, requestIdFrom } from "@/lib/server-log";
-import { authConfig, redirectTarget } from "@/lib/supabase/config";
+import { authConfig, redirectTarget, safeNext } from "@/lib/supabase/config";
 import { createServerAuthClient } from "@/lib/supabase/server";
 
 // Supabase sends people back here after Google or an email link, with a code
@@ -33,5 +33,9 @@ async function answer(request: NextRequest): Promise<NextResponse> {
       requestId: requestIdFrom(request),
     });
   }
-  return NextResponse.redirect(new URL("/sign-in?error=callback", origin));
+  // The page asked for goes back too, so trying again still ends up there.
+  const back = new URL("/sign-in?error=callback", origin);
+  const next = searchParams.get("next");
+  if (next !== null) back.searchParams.set("next", safeNext(next));
+  return NextResponse.redirect(back);
 }

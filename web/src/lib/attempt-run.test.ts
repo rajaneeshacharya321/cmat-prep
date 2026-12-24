@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  addQuestionSeconds,
   afterSave,
   clockOffset,
   nextSeq,
@@ -25,6 +26,7 @@ function view(over: Partial<AttemptView> = {}): AttemptView {
     startedAt: "2026-12-16T10:00:00.000Z",
     endsAt: "2026-12-16T11:30:00.000Z",
     serverNow: "2026-12-16T10:00:00.000Z",
+    timingTracked: false,
     questions: [0, 1, 2].map((position) => ({
       position,
       section: "verbal",
@@ -214,6 +216,43 @@ describe("the clock", () => {
   it("copes with a time it cannot read", () => {
     expect(clockOffset(view({ serverNow: "nope" }), 5)).toBe(0);
     expect(secondsLeft(view({ endsAt: "nope" }), 0, 5)).toBe(0);
+  });
+});
+
+describe("per-question timing", () => {
+  it("adds only non-negative whole seconds and respects the cap", () => {
+    expect(addQuestionSeconds(5, 1_000, 4_500)).toBe(8);
+    expect(addQuestionSeconds(5, 4_500, 1_000)).toBe(5);
+    expect(addQuestionSeconds(21_599, 0, 10_000)).toBe(21_600);
+  });
+
+  it("accepts tracked seconds and rejects a value beyond the cap", () => {
+    const tracked = view({
+      timingTracked: true,
+      questions: [
+        { ...view().questions[0], secondsSpent: 12 },
+        ...view().questions.slice(1),
+      ],
+    });
+    expect(parseAttemptView(tracked)?.questions[0].secondsSpent).toBe(12);
+    const invalid = view({
+      questions: [
+        { ...view().questions[0], secondsSpent: 21_601 },
+        ...view().questions.slice(1),
+      ],
+    });
+    expect(parseAttemptView(invalid)).toBeNull();
+  });
+
+  it("preserves cumulative time when a later answer change omits it", () => {
+    let pending: Pending = new Map();
+    pending = queueChange(pending, {
+      ...change(0, 1),
+      secondsSpent: 24,
+    });
+    pending = queueChange(pending, change(0, 2, 3));
+    expect(pending.get(0)?.secondsSpent).toBe(24);
+    expect(withPending(view(), pending)[0].secondsSpent).toBe(24);
   });
 });
 

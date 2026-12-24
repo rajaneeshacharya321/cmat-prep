@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import type { Progress } from "@/lib/progress-api";
+import { timedFetch } from "@/lib/timed-fetch";
 import "@/components/exam/exam.css";
 
 const share = (correct: number, total: number) =>
@@ -17,7 +18,9 @@ export function SectionProgress() {
     let live = true;
     async function load() {
       try {
-        const response = await fetch("/api/progress", { cache: "no-store" });
+        const response = await timedFetch("/api/progress", {
+          cache: "no-store",
+        });
         if (!response.ok) return;
         const { parseProgress } = await import("@/lib/progress-api");
         const value = parseProgress(await response.json());

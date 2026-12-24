@@ -191,11 +191,37 @@
 }
 @media (max-width: 520px) {
   .omr-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
   .ex .omr-b {
+    width: 44px;
+    height: 44px;
+    border: 0;
+  }
+  .ex .omr-b::before {
+    content: "";
+    position: absolute;
     width: 22px;
     height: 22px;
+    border: 1.5px solid #c8451c;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+  .ex .omr-b[aria-pressed="true"]::before {
+    border-color: #25231f;
+  }
+  .ex .omr-b .scrib {
+    inset: 50% auto auto 50%;
+    width: 24px;
+    height: 24px;
+    transform: translate(-50%, -50%);
+  }
+  .ex .omr-no {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
   }
   .omr-row {
     gap: 2px;

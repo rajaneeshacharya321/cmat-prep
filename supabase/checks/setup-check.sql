@@ -42,6 +42,14 @@ select migration, ok from (values
   ('20261224000500_study_profile', exists (select 1 from col where t = 'profiles' and c = 'study_at')),
   ('20261224000600_my_mistakes', exists (select 1 from fn where name = 'list_my_mistakes')),
   ('20261224000700_section_progress', exists (select 1 from fn where name = 'my_section_progress')),
-  ('20261224001100_my_saved_questions', exists (select 1 from fn where name = 'list_my_saved_questions'))
+  ('20261224001100_my_saved_questions', exists (select 1 from fn where name = 'list_my_saved_questions')),
+  ('20261224001000_mistake_notebooks', to_regclass('public.mistake_notebooks') is not null),
+  ('20261224000800_notices', to_regclass('public.notices') is not null),
+  ('20261224000900_question_stats', exists (select 1 from fn where name = 'editor_question_stats')),
+  ('20261224001200_attempt_answer_timing', exists (select 1 from col where t = 'attempt_answers' and c = 'seconds_spent')),
+  ('20261224001300_editor_delete_test', exists (select 1 from fn where name = 'editor_delete_test')),
+  ('20261224001400_my_question_reports', exists (select 1 from fn where name = 'list_my_question_reports')),
+  ('20261224001500_export_answer_time',
+    exists (select 1 from fn where name = 'export_my_data' and body like '%secondsSpent%'))
 ) as checks (migration, ok)
 order by migration;

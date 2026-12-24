@@ -494,15 +494,17 @@ function TestScreen({ attempt }: { attempt: Attempt | null }) {
                                 tabIndex={stopIndex(o, sheet.answers[i])}
                                 aria-pressed={sheet.answers[i] === o}
                                 onClick={(event) => {
-                                  go(i);
                                   setPaperTick(
                                     sheet.answers[i] === o ? null : i,
                                   );
+                                  // Measure the clicked option before go()
+                                  // scrolls the paper to it on narrow screens.
                                   choose(
                                     o,
                                     i,
                                     event.currentTarget.querySelector("i"),
                                   );
+                                  go(i);
                                 }}
                               >
                                 <i>
@@ -581,8 +583,10 @@ function TestScreen({ attempt }: { attempt: Attempt | null }) {
               onJump={go}
               onPick={(question, option, bubble) => {
                 setPaperTick(null);
-                go(question);
+                // Capture the tapped bubble's viewport position before go()
+                // scrolls back to its question on narrow screens.
                 choose(option, question, bubble);
+                go(question);
               }}
             />
           )}

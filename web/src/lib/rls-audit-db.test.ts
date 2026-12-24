@@ -38,6 +38,8 @@ const TABLES: Record<string, string> = {
   question_reports: "note",
   editors: "added_at",
   exam_settings: "sources",
+  notices: "updated_at",
+  mistake_notebooks: "updated_at",
 };
 // Tables no browser role may touch at all; students go through the functions.
 const SERVER_ONLY = [
@@ -51,6 +53,7 @@ const SERVER_ONLY = [
   "question_reports",
   "editors",
   "exam_settings",
+  "notices",
 ];
 // The four functions a signed-in student may run, and the two that are internal.
 const STUDENT_FUNCTIONS = [
@@ -73,13 +76,19 @@ const STUDENT_FUNCTIONS = [
   "record_consent",
   "my_consents",
   "report_question",
+  "list_my_question_reports",
   // any signed-in person may call these; each refuses a non-editor
   "editor_list_tests",
   "editor_get_test",
   "editor_save_test",
   "editor_set_published",
+  "editor_delete_test",
   "editor_list_reports",
   "editor_handle_report",
+  "editor_list_notices",
+  "editor_save_notice",
+  "editor_delete_notice",
+  "editor_question_stats",
   "get_exam_settings",
 ];
 const INTERNAL_FUNCTIONS = [
@@ -91,7 +100,10 @@ const INTERNAL_FUNCTIONS = [
   "list_question_reports",
   "handle_question_report",
   "editor_require",
+  "notice_json",
 ];
+// The only functions a stranger may call: they return published rows.
+const PUBLIC_FUNCTIONS = ["list_notices"];
 // Trigger functions: nobody calls them, the table's trigger does (box 14).
 const TRIGGER_FUNCTIONS = [
   "sheets_cap",
@@ -100,7 +112,13 @@ const TRIGGER_FUNCTIONS = [
   "attempts_not_expired",
 ];
 const CALLS: Record<string, string> = {
+  editor_list_notices: `public.editor_list_notices()`,
+  editor_save_notice: `public.editor_save_notice('{}'::jsonb)`,
+  editor_delete_notice: `public.editor_delete_notice('${NOBODY_ATTEMPT}')`,
+  editor_question_stats: `public.editor_question_stats('mock-1')`,
+  notice_json: `public.notice_json(null::public.notices)`,
   get_exam_settings: `public.get_exam_settings()`,
+  editor_delete_test: `public.editor_delete_test('mock-1')`,
   editor_list_tests: `public.editor_list_tests()`,
   editor_get_test: `public.editor_get_test('mock-1')`,
   editor_save_test: `public.editor_save_test('{}'::jsonb)`,
@@ -126,6 +144,7 @@ const CALLS: Record<string, string> = {
   my_section_progress: `public.my_section_progress()`,
   record_consent: `public.record_consent('terms', 'v1', true)`,
   my_consents: `public.my_consents()`,
+  list_my_question_reports: `public.list_my_question_reports()`,
   report_question: `public.report_question('q-0', 'typo')`,
   list_question_reports: `public.list_question_reports()`,
   handle_question_report: `public.handle_question_report('${NOBODY_ATTEMPT}', 'seen')`,
@@ -363,12 +382,13 @@ describe("catalog guards: nothing new can slip through", () => {
       [
         ...STUDENT_FUNCTIONS,
         ...INTERNAL_FUNCTIONS,
+        ...PUBLIC_FUNCTIONS,
         ...TRIGGER_FUNCTIONS,
       ].sort(),
     );
   });
 
-  it("lets anon run no function and a student only the four public ones", async () => {
+  it("lets anon run only the public list, and a student only the listed ones", async () => {
     const { rows } = await root(`
       select p.proname as name,
         has_function_privilege('anon', p.oid, 'EXECUTE') as anon_runs,
@@ -376,13 +396,15 @@ describe("catalog guards: nothing new can slip through", () => {
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public'
         and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')`);
-    expect(rows.filter((r) => r.anon_runs)).toEqual([]);
+    expect(rows.filter((r) => r.anon_runs).map((r) => r.name)).toEqual(
+      PUBLIC_FUNCTIONS,
+    );
     expect(
       rows
         .filter((r) => r.student_runs)
         .map((r) => r.name as string)
         .sort(),
-    ).toEqual([...STUDENT_FUNCTIONS].sort());
+    ).toEqual([...STUDENT_FUNCTIONS, ...PUBLIC_FUNCTIONS].sort());
   });
 
   it("pins search_path on every security definer function", async () => {

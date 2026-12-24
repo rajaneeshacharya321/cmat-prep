@@ -24,10 +24,6 @@ export function SignIn() {
           </Suspense>
           {accounts ? (
             <>
-              <p>
-                Sign in with Google or an email link. Your sheets are kept with
-                your account.
-              </p>
               <SignInOptions />
             </>
           ) : (
@@ -42,6 +38,9 @@ export function SignIn() {
               </Link>
             </>
           )}
+          <p className="entry-back">
+            <Link href="/privacy">Privacy and your data</Link>
+          </p>
           <p className="entry-back">
             <Link href="/">Back to the practice sheet</Link>
           </p>

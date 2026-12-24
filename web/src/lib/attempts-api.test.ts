@@ -86,6 +86,27 @@ describe("what the routes check before asking the database", () => {
     });
     expect(sent).toEqual([{ position: 0, chosen: 1, flagged: true, seq: 2 }]);
   });
+
+  it("accepts bounded cumulative question time and rejects invalid values", () => {
+    expect(
+      readAnswers({
+        answers: [
+          { position: 0, chosen: 1, flagged: false, seq: 1, secondsSpent: 30 },
+        ],
+      }),
+    ).toEqual([
+      { position: 0, chosen: 1, flagged: false, seq: 1, secondsSpent: 30 },
+    ]);
+    for (const secondsSpent of [-1, 21_601, 1.5, "30"]) {
+      expect(
+        readAnswers({
+          answers: [
+            { position: 0, chosen: 1, flagged: false, seq: 1, secondsSpent },
+          ],
+        }),
+      ).toBeNull();
+    }
+  });
 });
 
 describe("what the database says", () => {

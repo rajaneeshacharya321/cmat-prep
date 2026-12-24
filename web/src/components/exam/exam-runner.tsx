@@ -4,8 +4,15 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AttemptClient } from "@/lib/attempt-client";
 import type { AttemptQuestion, AttemptView } from "@/lib/attempt-run";
+import { addQuestionSeconds } from "@/lib/question-time";
 import { codeOf, formatClock, parseTyped } from "@/lib/exam-screen";
-import { browserStore, readUnsent, writeUnsent } from "@/lib/pending-store";
+import { rovingGroup } from "@/lib/roving";
+import {
+  browserStore,
+  mergeUnsent,
+  readUnsent,
+  writeUnsent,
+} from "@/lib/pending-store";
 import { AttemptReview } from "./attempt-review";
 import { Problem } from "./problem";
 import "./exam.css";
@@ -19,11 +26,24 @@ type Screen = {
   left: number;
 };
 
+type ActiveQuestionTime = {
+  position: number | null;
+  seconds: number;
+  startedAt: number | null;
+  visible: boolean;
+};
+
 export function ExamRunner() {
   const { id } = useParams<{ id: string }>();
   const client = useRef<AttemptClient | null>(null);
   const busy = useRef(false);
   const kept = useRef("[]");
+  const activeTime = useRef<ActiveQuestionTime>({
+    position: null,
+    seconds: 0,
+    startedAt: null,
+    visible: false,
+  });
   const [screen, setScreen] = useState<Screen | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [saveFailed, setSaveFailed] = useState<string | null>(null);
@@ -43,7 +63,8 @@ export function ExamRunner() {
     const changes = open ? current.changes : [];
     const text = JSON.stringify(changes);
     if (!open || text !== kept.current) {
-      writeUnsent(browserStore(), current.view.id, changes);
+      if (open) mergeUnsent(browserStore(), current.view.id, changes);
+      else writeUnsent(browserStore(), current.view.id, changes);
       kept.current = text;
     }
     setScreen({
@@ -54,12 +75,34 @@ export function ExamRunner() {
     });
   }, []);
 
+  const recordTime = useCallback((now = Date.now(), force = false) => {
+    const clock = activeTime.current;
+    if (clock.position === null || clock.startedAt === null) return;
+    if (!clock.visible && !force) return;
+    const current = client.current;
+    if (current?.view?.status !== "in_progress" || !current.view.timingTracked)
+      return;
+    const question = current.questions.find(
+      (item) => item.position === clock.position,
+    );
+    if (!question) return;
+    clock.seconds = addQuestionSeconds(clock.seconds, clock.startedAt, now);
+    clock.startedAt = now;
+    current.answer(
+      question.position,
+      question.chosen,
+      question.flagged,
+      question.kind === "numeric" ? (question.number ?? null) : undefined,
+      clock.seconds,
+    );
+  }, []);
+
   useEffect(() => {
     let live = true;
     // Loaded here: it brings the validation library with it (T-171).
     const load = import("@/lib/attempt-client").then(
       async ({ createAttemptClient }) => {
-        const next = createAttemptClient();
+        const next = createAttemptClient({ seqFloor: () => Date.now() });
         await next.resume(id);
         next.restore(readUnsent(browserStore(), id));
         return next;
@@ -97,6 +140,7 @@ export function ExamRunner() {
   const submit = useCallback(async () => {
     const current = client.current;
     if (!current || busy.current) return;
+    recordTime();
     busy.current = true;
     setSending(true);
     try {
@@ -109,9 +153,46 @@ export function ExamRunner() {
     busy.current = false;
     setSending(false);
     show();
-  }, [show]);
+  }, [recordTime, show]);
 
   const open = screen?.view.status === "in_progress";
+
+  // Switch the active-question clock when Previous/Next or the palette changes.
+  // The previous question is flushed before the next one starts accumulating.
+  useEffect(() => {
+    if (!open || !screen?.view.timingTracked) {
+      activeTime.current = {
+        position: null,
+        seconds: 0,
+        startedAt: null,
+        visible: document.visibilityState === "visible",
+      };
+      return;
+    }
+    const question = screen?.questions[at];
+    if (!question || activeTime.current.position === question.position) return;
+    recordTime();
+    const latest = client.current?.questions.find(
+      (item) => item.position === question.position,
+    );
+    const visible = document.visibilityState === "visible";
+    activeTime.current = {
+      position: question.position,
+      seconds: latest?.secondsSpent ?? question.secondsSpent ?? 0,
+      startedAt: visible ? Date.now() : null,
+      visible,
+    };
+    show();
+    void save();
+  }, [
+    at,
+    open,
+    recordTime,
+    save,
+    screen?.questions,
+    screen?.view.timingTracked,
+    show,
+  ]);
 
   // The clock, a save every few seconds, and the bell.
   useEffect(() => {
@@ -119,6 +200,7 @@ export function ExamRunner() {
     let ticks = 0;
     const timer = setInterval(() => {
       ticks += 1;
+      recordTime();
       show();
       if (client.current?.secondsLeft() === 0) {
         if (ticks % 5 === 1) void submit();
@@ -127,9 +209,20 @@ export function ExamRunner() {
       }
     }, 1000);
     const hidden = () => {
-      if (document.visibilityState === "hidden") void save();
+      if (document.visibilityState === "hidden") {
+        recordTime(Date.now(), true);
+        activeTime.current.visible = false;
+        activeTime.current.startedAt = null;
+        show();
+        void save();
+      } else {
+        activeTime.current.visible = true;
+        activeTime.current.startedAt = Date.now();
+      }
     };
     const leaving = (event: BeforeUnloadEvent) => {
+      recordTime();
+      show();
       if (client.current?.unsaved) event.preventDefault();
     };
     document.addEventListener("visibilitychange", hidden);
@@ -141,9 +234,11 @@ export function ExamRunner() {
       window.removeEventListener("beforeunload", leaving);
       window.removeEventListener("online", save);
       // Leaving by a link inside the site: send what waits.
+      recordTime();
+      show();
       void save();
     };
-  }, [open, save, submit, show]);
+  }, [open, recordTime, save, submit, show]);
 
   if (failed) {
     return (
@@ -295,7 +390,11 @@ export function ExamRunner() {
         </button>
       </div>
 
-      <nav className="xm-row xm-palette" aria-label="All questions">
+      <nav
+        className="xm-row xm-palette"
+        aria-label="All questions"
+        {...rovingGroup}
+      >
         {questions.map((item, i) => (
           <button
             type="button"
@@ -303,6 +402,7 @@ export function ExamRunner() {
             data-answered={answered(item)}
             data-flagged={item.flagged}
             aria-current={i === at ? "step" : undefined}
+            tabIndex={i === at ? 0 : -1}
             aria-label={`Question ${i + 1}, ${answered(item) ? "answered" : "not answered"}${item.flagged ? ", marked for later" : ""}`}
             onClick={() => setAt(i)}
           >

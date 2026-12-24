@@ -50,7 +50,7 @@ const routes = import.meta.glob<Record<string, Handler>>(
 );
 const ID = "00000000-0000-4000-8000-000000000001";
 // Meant for everyone, signed in or not.
-const PUBLIC = ["/api/health", "/api/notices"];
+const PUBLIC = ["/api/health", "/api/health/db", "/api/notices"];
 
 const handlers = Object.entries(routes).flatMap(([file, module]) => {
   const path = file.replace("../app", "").replace("/route.ts", "");

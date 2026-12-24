@@ -30,9 +30,36 @@ describe("unsent answers", () => {
     expect(readUnsent(store, "a")).toEqual([]);
     store.setItem(
       "cmat-unsent:a",
-      JSON.stringify([change, { position: -1 }, { ...change, chosen: 9 }, 5]),
+      JSON.stringify([
+        change,
+        { position: -1 },
+        { ...change, chosen: 9 },
+        { ...change, position: 10_000 },
+        { ...change, seq: Number.MAX_SAFE_INTEGER + 1 },
+        { ...change, number: 1e15 },
+        { ...change, number: 1e100 },
+        { ...change, secondsSpent: 1.5 },
+        5,
+      ]),
     );
     expect(readUnsent(store, "a")).toEqual([change]);
+  });
+
+  it("keeps numeric answers inside the database's exclusive bounds", () => {
+    const store = memory();
+    const valid = { ...change, number: -999_999_999_999_999.5 };
+    writeUnsent(store, "a", [valid]);
+    expect(readUnsent(store, "a")).toEqual([valid]);
+  });
+
+  it("keeps valid cumulative timing and drops out-of-range seconds", () => {
+    const store = memory();
+    const timed = { ...change, secondsSpent: 42 };
+    writeUnsent(store, "a", [
+      timed,
+      { ...timed, position: 1, secondsSpent: 21_601 },
+    ]);
+    expect(readUnsent(store, "a")).toEqual([timed]);
   });
 
   it("never throws when storage is blocked or missing", () => {

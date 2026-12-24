@@ -18,11 +18,13 @@ const FAULTS: Record<string, number> = {
   bad_input: 400,
   test_has_attempts: 409,
   test_expired: 409,
+  test_published: 409,
+  too_many_notices: 409,
 };
 
 const REPORT_STATUSES = ["open", "seen", "fixed", "rejected"];
 
-async function run(
+export async function run(
   supabase: SupabaseClient,
   name: string,
   args: Record<string, unknown> = {},
@@ -59,6 +61,19 @@ export async function saveTest(supabase: SupabaseClient, body: unknown) {
   const test = asObject(body);
   if (test === null) return fail(400, "bad_input");
   return run(supabase, "editor_save_test", { p_test: test });
+}
+
+// POST on one test: {"delete": true} removes it, anything else publishes or
+// withdraws it.
+export async function changeTest(
+  supabase: SupabaseClient,
+  slug: string,
+  body: unknown,
+) {
+  if (asObject(body)?.delete !== true)
+    return setPublished(supabase, slug, body);
+  if (!isSlug(slug)) return fail(404, "not_found");
+  return run(supabase, "editor_delete_test", { p_slug: slug });
 }
 
 export async function setPublished(

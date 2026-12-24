@@ -3,6 +3,7 @@
 
 import type { FetchLike } from "./attempt-client";
 import type { CONSENT_KINDS } from "./consents-api";
+import { timedFetch } from "./timed-fetch";
 
 export type ConsentKind = (typeof CONSENT_KINDS)[number];
 export type ConsentRow = {
@@ -15,7 +16,6 @@ export type ConsentResult<T> =
   { ok: true; value: T } | { ok: false; error: string };
 
 const URL_PATH = "/api/consents";
-const send: FetchLike = (input, init) => fetch(input, init);
 
 async function call(
   doFetch: FetchLike,
@@ -38,7 +38,7 @@ async function call(
 }
 
 // The latest decision per kind. Not signed in comes back as not_signed_in.
-export async function loadConsents(doFetch: FetchLike = send) {
+export async function loadConsents(doFetch: FetchLike = timedFetch) {
   return (await call(doFetch)) as ConsentResult<{ items: ConsentRow[] }>;
 }
 
@@ -47,7 +47,7 @@ export async function saveConsent(
   kind: ConsentKind,
   version: string,
   accepted: boolean,
-  doFetch: FetchLike = send,
+  doFetch: FetchLike = timedFetch,
 ) {
   return (await call(doFetch, {
     method: "POST",

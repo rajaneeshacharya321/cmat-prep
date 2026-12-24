@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
+  deleteTest,
   fetchEditorTest,
   fetchEditorTests,
   saveEditorTest,
@@ -12,6 +13,7 @@ import {
   type Answer,
   type EditorTest,
 } from "@/lib/editor-tests-client";
+import { findReportedQuestion, type ReportTarget } from "@/lib/report-target";
 import { useSignedIn } from "@/lib/supabase/use-signed-in";
 
 const PROBLEMS: Record<string, string> = {
@@ -22,6 +24,7 @@ const PROBLEMS: Record<string, string> = {
   test_has_attempts:
     "Students have started this test. Save it under a new slug.",
   test_expired: "A question in this test has expired, so it cannot go live.",
+  test_published: "Withdraw the test before deleting it.",
   too_large: "The test is over 1 MB.",
   rate_limited: "Too many tries. Wait a minute, then retry.",
   network: "No connection. Check it, then retry.",
@@ -36,6 +39,9 @@ export function TestManager({ accounts }: { accounts: boolean }) {
   const [draft, setDraft] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [reportedQuestion, setReportedQuestion] = useState<ReportTarget | null>(
+    null,
+  );
 
   const reload = useCallback(
     () =>
@@ -50,6 +56,44 @@ export function TestManager({ accounts }: { accounts: boolean }) {
     if (signedIn) void reload();
   }, [signedIn, reload]);
 
+  // A report link loads the editor test and shows only the question text/options
+  // beside the JSON. Answer keys stay in the editor payload, not this preview.
+  useEffect(() => {
+    if (!signedIn) return;
+    const params = new URLSearchParams(window.location.search);
+    const slug = params.get("test");
+    const questionId = params.get("question");
+    if (!slug || !questionId) return;
+    let live = true;
+    void fetchEditorTest(slug).then((answer) => {
+      if (!live) return;
+      if (!answer.ok) {
+        setMessage(problem(answer.error));
+        setBusy(false);
+        return;
+      }
+      const target = findReportedQuestion(answer.value, questionId);
+      setDraft(JSON.stringify(answer.value, null, 2));
+      setReportedQuestion(target);
+      setMessage(
+        target
+          ? `Loaded ${slug}; this report points to question ${questionId}.`
+          : `Loaded ${slug}, but question ${questionId} was not found.`,
+      );
+      setBusy(false);
+    });
+    return () => {
+      live = false;
+    };
+  }, [signedIn]);
+
+  useEffect(() => {
+    if (!reportedQuestion) return;
+    document
+      .getElementById("reported-question")
+      ?.scrollIntoView({ block: "center" });
+  }, [reportedQuestion]);
+
   if (!accounts) {
     return (
       <p className="mt-6 text-muted-foreground">Accounts are not open yet.</p>
@@ -58,7 +102,10 @@ export function TestManager({ accounts }: { accounts: boolean }) {
   if (!signedIn) {
     return (
       <p className="mt-6 text-muted-foreground">
-        <Link className="underline underline-offset-4" href="/sign-in">
+        <Link
+          className="underline underline-offset-4"
+          href="/sign-in?next=%2Fadmin%2Ftests"
+        >
           Sign in
         </Link>{" "}
         with an editor account.
@@ -77,6 +124,7 @@ export function TestManager({ accounts }: { accounts: boolean }) {
 
   async function edit(slug: string) {
     setBusy(true);
+    setReportedQuestion(null);
     const answer = await fetchEditorTest(slug);
     if (answer.ok) setDraft(JSON.stringify(answer.value, null, 2));
     setMessage(
@@ -122,10 +170,46 @@ export function TestManager({ accounts }: { accounts: boolean }) {
                 >
                   Open
                 </Button>
+                {!test.published && test.attempts === 0 ? (
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => {
+                      if (window.confirm(`Delete ${test.slug} for good?`)) {
+                        void act(() => deleteTest(test.slug), "Deleted.");
+                      }
+                    }}
+                  >
+                    Delete
+                  </Button>
+                ) : null}
               </div>
             </li>
           ))}
         </ul>
+      )}
+      {reportedQuestion && (
+        <section
+          id="reported-question"
+          data-question-id={reportedQuestion.questionId}
+          className="rounded-xl border p-4"
+          aria-labelledby="reported-question-title"
+        >
+          <p className="text-sm text-muted-foreground">
+            Report target · {reportedQuestion.section || "Unsectioned"}
+          </p>
+          <h2 id="reported-question-title" className="mt-1 font-semibold">
+            Question {reportedQuestion.questionId}
+          </h2>
+          <p className="mt-2 whitespace-pre-wrap">{reportedQuestion.stem}</p>
+          {reportedQuestion.options.length > 0 && (
+            <ol className="mt-2 list-inside list-[upper-alpha] space-y-1">
+              {reportedQuestion.options.map((option, index) => (
+                <li key={index}>{option}</li>
+              ))}
+            </ol>
+          )}
+        </section>
       )}
       <div className="space-y-3">
         <label className="block font-medium" htmlFor="test-json">

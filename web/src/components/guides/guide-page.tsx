@@ -10,8 +10,8 @@ function Examples({ examples }: { examples: GuideExample[] }) {
         <li key={example.question} className="rounded-xl border p-4">
           <p className="font-medium">{example.question}</p>
           <details className="mt-2 text-sm print:hidden">
-            <summary className="cursor-pointer py-1 underline underline-offset-4">
-              Try it first, then show the working
+            <summary className="cursor-pointer rounded-sm py-1 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4">
+              Show working for: {example.question}
             </summary>
             <p className="mt-2 text-muted-foreground">{example.method}</p>
             <p className="mt-1 font-semibold">Answer: {example.answer}</p>

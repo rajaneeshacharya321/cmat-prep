@@ -8,7 +8,10 @@ const PAGES = `cmat-pages-${VERSION}`;
 const FILES = `cmat-files-${VERSION}`;
 const OFFLINE = "/offline.html";
 // Only these pages are kept. A new page is left out until it is added here.
-const KEPT = ["/", "/dashboard", "/sample", "/sample/resume"];
+// The guides and the privacy page are public text, kept once they are visited.
+const KEPT = ["/", "/dashboard", "/sample", "/sample/resume", "/privacy"];
+const GUIDE = /^\/guides(\/[a-z0-9-]+)?$/;
+const isKept = (path) => KEPT.includes(path) || GUIDE.test(path);
 const SAVED_AT_INSTALL = ["/sample", "/sample/resume", "/dashboard"];
 const MAX_FILES = 150;
 
@@ -27,16 +30,23 @@ function namedIn(text, from) {
   return found;
 }
 
+// Font faces are declared in shared CSS, but most are not used by a given
+// page or glyph set. Let the browser request the needed face; file() then
+// caches that exact request for later offline use.
+const isFont = (path) => /\.(?:woff2?|ttf|otf)(?:$|\?)/i.test(path);
+
 async function saveFiles(text, from) {
   const files = await caches.open(FILES);
   await Promise.allSettled(
-    [...namedIn(text, from)].map(async (path) => {
-      if (await files.match(path)) return;
-      const response = await fetch(path);
-      if (!keepable(response)) return;
-      await files.put(path, response.clone());
-      if (path.endsWith(".css")) await saveFiles(await response.text(), path);
-    }),
+    [...namedIn(text, from)]
+      .filter((path) => !isFont(path))
+      .map(async (path) => {
+        if (await files.match(path)) return;
+        const response = await fetch(path);
+        if (!keepable(response)) return;
+        await files.put(path, response.clone());
+        if (path.endsWith(".css")) await saveFiles(await response.text(), path);
+      }),
   );
 }
 
@@ -55,7 +65,8 @@ async function trim(files) {
     new URL(key.url ?? key, self.location.origin).pathname;
   const pages = await caches.open(PAGES);
   const needed = new Set();
-  for (const path of KEPT) {
+  for (const key of await pages.keys()) {
+    const path = pathOf(key);
     const saved = await pages.match(path, { ignoreVary: true });
     if (saved) for (const n of namedIn(await saved.text(), path)) needed.add(n);
   }
@@ -94,12 +105,12 @@ async function activate() {
 async function page(event, path) {
   try {
     const response = await fetch(event.request);
-    if (KEPT.includes(path) && keepable(response))
+    if (isKept(path) && keepable(response))
       event.waitUntil(savePage(path, response.clone()));
     return response;
   } catch {
     const pages = await caches.open(PAGES);
-    const saved = KEPT.includes(path)
+    const saved = isKept(path)
       ? await pages.match(path, { ignoreVary: true })
       : undefined;
     return saved ?? (await pages.match(OFFLINE)) ?? Response.error();

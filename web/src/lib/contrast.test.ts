@@ -2,13 +2,18 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { contrast, readTokens } from "./contrast";
+import { contrast, contrastOn, parseColor, readTokens } from "./contrast";
 
 const css = (file: string) =>
   readFileSync(path.join(process.cwd(), "src", file), "utf8");
 
 const globals = css("app/globals.css");
 const sample = css("components/test/sample-test.css");
+const homeCss = css("components/home/home.css");
+const entryCss = css("components/entry/entry.css");
+const examCss = css("components/exam/exam.css");
+const siteChromeCss = css("components/look/site-chrome.css");
+const railCss = css("components/look/side-rail.css");
 
 // [text token, background token]
 const themePairs = [
@@ -109,6 +114,45 @@ describe("colour contrast (WCAG AA, normal text)", () => {
     expect(contrast("#777777", "#ffffff")).toBeCloseTo(4.48, 2);
   });
 
+  it("composites translucent colours over an explicit backdrop", () => {
+    expect(contrastOn("#000", "#fff", "#fff")).toBeCloseTo(
+      contrast("#000", "#fff"),
+      6,
+    );
+    expect(contrastOn("oklch(1 0 0 / 10%)", "#000", "#fff")).toBeCloseTo(
+      contrast("#1a1a1a", "#000"),
+      1,
+    );
+    expect(contrastOn("#000", "oklch(0 0 0 / 50%)", "#fff")).toBeCloseTo(
+      contrast("#000", "#808080"),
+      1,
+    );
+    expect(
+      contrastOn("oklch(1 0 0 / 10%)", "oklch(0 0 0 / 50%)", "#fff"),
+    ).toBeCloseTo(contrast("#8c8c8c", "#808080"), 1);
+  });
+
+  it("parses modern and legacy CSS rgb/rgba colours", () => {
+    expect(parseColor("rgb(255 253 247 / 78%)").a).toBeCloseTo(0.78, 6);
+    expect(parseColor("rgb(255 253 247 / 0.78)").a).toBeCloseTo(0.78, 6);
+    expect(parseColor("rgba(255, 253, 247, 0.78)").a).toBeCloseTo(0.78, 6);
+    expect(parseColor("rgb(255, 253, 247)").a).toBe(1);
+
+    const nav = readTokens(railCss, ":root");
+    expect(
+      contrastOn(nav["--nav-dim"], nav["--nav-bg"], nav["--nav-bg"]),
+    ).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("requires an opaque backdrop for alpha compositing", () => {
+    expect(() => contrastOn("#000", "#fff", "oklch(1 0 0 / 50%)")).toThrow(
+      "Backdrop must be opaque",
+    );
+    expect(() => contrast("oklch(1 0 0 / 50%)", "#fff")).toThrow(
+      "Only opaque colours are supported",
+    );
+  });
+
   it("has no new low-contrast pair", () => {
     const paper = readTokens(sample, ".ex");
     const exam = { ...paper, ...readTokens(sample, '.ex[data-view="exam"]') };
@@ -138,5 +182,67 @@ describe("colour contrast (WCAG AA, normal text)", () => {
       ...check("rail", rail, railPairs),
     ];
     expect(low).toEqual([]);
+  });
+
+  it("keeps the main focus-visible outlines at 3:1 or better", () => {
+    const home = palette("components/home/home.css", "body:has(.home)");
+    const paper = readTokens(sample, ".ex");
+    const light = readTokens(globals, ":root");
+    const dark = readTokens(globals, ".dark");
+    const rail = readTokens(railCss, ":root");
+    const pairs = [
+      ["home light", home.light["--ink"], home.light["--desk"]],
+      ["home dark", home.dark["--ink"], home.dark["--desk"]],
+      ["sample sheet", paper["--ink"], paper["--paper"]],
+      ["exam light", light["--foreground"], light["--background"]],
+      ["exam dark", dark["--foreground"], dark["--background"]],
+      ["top bar", rail["--nav-hi"], rail["--nav-bg"]],
+      ["side rail", rail["--nav-hi"], rail["--nav-bg"]],
+    ] as const;
+
+    for (const [name, outline, surface] of pairs) {
+      expect(contrast(outline, surface), name).toBeGreaterThanOrEqual(3);
+    }
+
+    expect(homeCss).toMatch(
+      /\.home :focus-visible\s*\{[^}]*outline:\s*3px solid var\(--ink\)/,
+    );
+    expect(sample).toMatch(
+      /\.ex \.ex-palette button:focus-visible\s*\{[^}]*outline:\s*3px solid var\(--ink\)/,
+    );
+    expect(examCss).toMatch(
+      /\.xm-palette button:focus-visible\s*\{[^}]*outline:\s*4px dashed var\(--foreground\)/,
+    );
+    expect(siteChromeCss).toMatch(
+      /\.tb :focus-visible\s*\{[^}]*outline:\s*2px solid var\(--nav-hi\)/,
+    );
+    expect(railCss).toMatch(
+      /\.rail \.rail-item:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--nav-hi\)/,
+    );
+  });
+
+  it("keeps the sign-in and home-slip focus outlines at 3:1 or better", () => {
+    const entry = palette("components/entry/entry.css", ".entry");
+    const home = palette("components/home/home.css", "body:has(.home)");
+    const pairs = [
+      ["entry light", entry.light["--ink"], entry.light["--desk"]],
+      ["entry dark", entry.dark["--ink"], entry.dark["--desk"]],
+      ["entry card", entry.light["--gr"], "#fffdf7"],
+      ["home slip", home.light["--gr"], "#fff3cf"],
+    ] as const;
+
+    for (const [name, outline, surface] of pairs) {
+      expect(contrast(outline, surface), name).toBeGreaterThanOrEqual(3);
+    }
+
+    expect(entryCss).toMatch(
+      /\.entry :focus-visible\s*\{[^}]*outline:\s*3px solid var\(--ink\)/,
+    );
+    expect(entryCss).toMatch(
+      /\.entry \.entry-card :focus-visible\s*\{[^}]*outline-color:\s*var\(--gr\)/,
+    );
+    expect(entryCss).toMatch(
+      /\.home \.slip :focus-visible\s*\{[^}]*outline-color:\s*var\(--gr\)/,
+    );
   });
 });

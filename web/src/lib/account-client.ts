@@ -9,7 +9,8 @@ import { OWNER_KEY } from "./browser-owner";
 import { SHEETS_KEY } from "./desk";
 import { EXAM_DATE_AT_KEY, EXAM_DATE_KEY } from "./exam-date";
 import { STUDY_PROFILE_KEY } from "./study-profile";
-import { MISTAKES_KEY } from "./mistake-notebook";
+import { MISTAKES_DONE_KEY, MISTAKES_KEY } from "./mistake-notebook";
+import { timedFetch } from "./timed-fetch";
 
 // What the server's delete cannot reach. Left alone on purpose: settings, and
 // the name typed on the question paper (cmat-candidate), which is never sent.
@@ -19,6 +20,7 @@ export const LOCAL_DATA_KEYS = [
   EXAM_DATE_KEY,
   EXAM_DATE_AT_KEY,
   MISTAKES_KEY,
+  MISTAKES_DONE_KEY,
   STUDY_PROFILE_KEY,
   OWNER_KEY,
 ];
@@ -50,7 +52,7 @@ async function call(
 
 // The text to save as a file.
 export async function downloadMyData(
-  doFetch: FetchLike = fetch,
+  doFetch: FetchLike = timedFetch,
 ): Promise<AccountResult<string>> {
   const res = await call(doFetch, "/api/account/export");
   return res.ok ? { ok: true, value: JSON.stringify(res.value, null, 2) } : res;
@@ -58,7 +60,7 @@ export async function downloadMyData(
 
 // The browser copy is cleared only after the server says the delete happened.
 export async function deleteMyAccountData(
-  doFetch: FetchLike = fetch,
+  doFetch: FetchLike = timedFetch,
   storage: () => Pick<Storage, "removeItem"> = () => window.localStorage,
 ): Promise<AccountResult<null>> {
   const res = await call(doFetch, "/api/account/delete", {
@@ -73,7 +75,7 @@ export async function deleteMyAccountData(
 
 // Closes the account itself (T-219); the server also ends the session.
 export async function closeAccount(
-  doFetch: FetchLike = fetch,
+  doFetch: FetchLike = timedFetch,
   storage: () => Pick<Storage, "removeItem"> = () => window.localStorage,
 ): Promise<AccountResult<null>> {
   const res = await call(doFetch, "/api/account/close", {

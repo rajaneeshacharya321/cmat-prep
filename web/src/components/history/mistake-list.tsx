@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Problem } from "@/components/exam/problem";
 import { codeOf, parseExplanation } from "@/lib/exam-screen";
 import { historyDay } from "@/lib/history-dates";
+import { judge, VERDICT_TEXT, type Verdict } from "@/lib/mistake-practice";
 import type { Mistake } from "@/lib/mistakes-api";
 import "@/components/exam/exam.css";
 
@@ -24,6 +25,55 @@ function answers(item: Mistake) {
         right: item.correctNumber ?? "not available",
       }
     : { yours: named(item.chosen), right: named(item.correct) };
+}
+
+// Pick or type an answer before looking. Nothing is saved.
+function Retry({ item }: { item: Mistake }) {
+  const [picked, setPicked] = useState<number | null>(null);
+  const [typed, setTyped] = useState("");
+  const [verdict, setVerdict] = useState<Verdict | null>(null);
+
+  return (
+    <fieldset>
+      <legend>Answer it again</legend>
+      {item.kind === "numeric" ? (
+        <label>
+          Your number{item.unit ? ` (${item.unit})` : ""}
+          <input
+            className="xm-number"
+            inputMode="decimal"
+            value={typed}
+            onChange={(event) => {
+              setTyped(event.target.value);
+              setVerdict(null);
+            }}
+          />
+        </label>
+      ) : (
+        item.options.map((option, i) => (
+          <label className="xm-option" key={i}>
+            <input
+              type="radio"
+              name={`retry-${item.questionId}`}
+              checked={picked === i}
+              onChange={() => {
+                setPicked(i);
+                setVerdict(null);
+              }}
+            />
+            {LETTERS[i]}. {option}
+          </label>
+        ))
+      )}
+      <button
+        type="button"
+        onClick={() => setVerdict(judge(item, picked, typed))}
+      >
+        Check
+      </button>
+      <p role="status">{verdict ? VERDICT_TEXT[verdict] : ""}</p>
+    </fieldset>
+  );
 }
 
 export function MistakeList() {
@@ -114,6 +164,7 @@ export function MistakeList() {
                   ))}
                 </ul>
               ) : null}
+              <Retry item={item} />
               <details>
                 <summary>Show the answer</summary>
                 <p>

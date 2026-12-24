@@ -5,7 +5,8 @@ import Link from "next/link";
 import { markOf } from "@/lib/attempt-marks";
 import type { AttemptQuestion, AttemptView } from "@/lib/attempt-run";
 import { loadBookmarks } from "@/lib/bookmark-client";
-import { parseExplanation } from "@/lib/exam-screen";
+import { formatClock, parseExplanation } from "@/lib/exam-screen";
+import { sectionResultRows } from "@/lib/review-summary";
 import { QuestionActions } from "./question-actions";
 
 const LETTERS = ["A", "B", "C", "D"];
@@ -55,6 +56,20 @@ export function AttemptReview({ view }: { view: AttemptView }) {
   }
 
   if (!result) return null;
+  const marking =
+    typeof result.marksPerCorrect === "number" &&
+    typeof result.marksLostPerWrong === "number"
+      ? {
+          marksPerCorrect: result.marksPerCorrect,
+          marksLostPerWrong: result.marksLostPerWrong,
+        }
+      : undefined;
+  const sections = sectionResultRows(
+    result.sections,
+    marking,
+    view.questions,
+    view.timingTracked,
+  );
   const named = (index: number | null | undefined) =>
     index == null ? "none" : LETTERS[index];
   return (
@@ -66,13 +81,27 @@ export function AttemptReview({ view }: { view: AttemptView }) {
           {result.correct} right · {result.wrong} wrong · {result.blank} not
           answered
         </p>
-        <ul>
-          {Object.entries(result.sections).map(([name, s]) => (
-            <li key={name}>
-              {name}: {s.correct} of {s.total} right, {s.wrong} wrong
+        <h2>By section</h2>
+        <ul aria-label="Section results">
+          {sections.map((section) => (
+            <li key={section.section}>
+              <strong>{section.section}</strong>: {section.right}/
+              {section.total} right · {section.wrong} wrong · {section.blank}{" "}
+              blank · {Math.round(section.share * 100)}% right
+              {section.marks === undefined
+                ? ""
+                : ` · ${section.marks.toFixed(2)} marks`}
+              {section.averageSeconds === undefined
+                ? ""
+                : ` · ${formatClock(section.averageSeconds)} avg/question`}
             </li>
           ))}
         </ul>
+        {!view.timingTracked ? (
+          <p className="text-sm text-muted-foreground">
+            Per-question time was not recorded for this attempt.
+          </p>
+        ) : null}
       </div>
       <ol>
         {view.questions.map((q, index) => {
@@ -83,6 +112,11 @@ export function AttemptReview({ view }: { view: AttemptView }) {
               <p className="xm-stem">
                 {index + 1}. {q.stem}
               </p>
+              {view.timingTracked ? (
+                <p className="text-sm text-muted-foreground">
+                  Time spent: {formatClock(q.secondsSpent ?? 0)}
+                </p>
+              ) : null}
               {q.options.length ? (
                 <ul>
                   {q.options.map((option, i) => (

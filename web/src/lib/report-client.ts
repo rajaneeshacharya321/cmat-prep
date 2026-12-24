@@ -3,6 +3,7 @@
 
 import type { FetchLike } from "./attempt-client";
 import type { ReportKind } from "./reports-api";
+import { timedFetch } from "./timed-fetch";
 
 export type ReportResult =
   // created is false when an open report only got a new note.
@@ -15,7 +16,7 @@ export async function sendReport(
     note?: string;
     attemptId?: string;
   },
-  doFetch: FetchLike = (input, init) => fetch(input, init),
+  doFetch: FetchLike = timedFetch,
 ): Promise<ReportResult> {
   try {
     const res = await doFetch("/api/reports", {

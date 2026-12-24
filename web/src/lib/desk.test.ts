@@ -100,6 +100,7 @@ describe("the day's goal", () => {
     );
     expect(todayLine(6)).toBe("6 of 10 questions. 4 bubbles to go.");
     expect(todayLine(9)).toBe("9 of 10 questions. 1 bubble to go.");
+    expect(todayLine(10)).toBe("10 questions today. Goal done.");
     expect(todayLine(14)).toBe("14 questions today. Goal done.");
   });
 });

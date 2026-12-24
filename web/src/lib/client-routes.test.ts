@@ -20,9 +20,10 @@ describe("browser clients", () => {
   });
 
   it("only call API routes that exist", () => {
-    const missing = calls.filter(
-      ({ path }) => !existsSync(`${appDir}${path}/route.ts`),
-    );
+    const missing = calls.filter(({ path }) => {
+      const route = path.endsWith("/") ? `${path}[slug]` : path;
+      return !existsSync(`${appDir}${route}/route.ts`);
+    });
     expect(missing).toEqual([]);
   });
 });

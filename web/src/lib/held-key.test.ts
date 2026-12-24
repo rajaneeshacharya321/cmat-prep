@@ -7,9 +7,14 @@ describe("isHeldMarkKey", () => {
       expect(isHeldMarkKey(key, true)).toBe(true);
   });
 
-  it("keeps the first press", () => {
-    expect(isHeldMarkKey("a", false)).toBe(false);
-    expect(isHeldMarkKey("m", false)).toBe(false);
+  it("keeps the first press of every answer and flag key", () => {
+    for (const key of ["a", "b", "c", "d", "1", "2", "3", "4", "m", "M"])
+      expect(isHeldMarkKey(key, false)).toBe(false);
+  });
+
+  it("drops repeats of every answer and flag key", () => {
+    for (const key of ["a", "b", "c", "d", "1", "2", "3", "4", "m"])
+      expect(isHeldMarkKey(key, true)).toBe(true);
   });
 
   it("lets other keys repeat", () => {

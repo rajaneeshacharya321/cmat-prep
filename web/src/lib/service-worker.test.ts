@@ -84,7 +84,7 @@ function worker() {
 }
 
 describe("service worker", () => {
-  it("saves the sample page with its scripts, styles and fonts", async () => {
+  it("saves page scripts and styles without eagerly downloading every font face", async () => {
     const w = worker();
     await w.lifecycle("install");
     expect(w.saved()).toEqual(
@@ -94,9 +94,37 @@ describe("service worker", () => {
         "/dashboard",
         "/_next/static/a.js",
         "/_next/static/css/b.css",
-        "/_next/static/media/f.woff2",
       ]),
     );
+    expect(w.saved()).not.toContain("/_next/static/media/f.woff2");
+    expect(
+      w.fetch.mock.calls.map(([input]) =>
+        typeof input === "string" ? input : new URL(input.url).pathname,
+      ),
+    ).not.toContain("/_next/static/media/f.woff2");
+  });
+
+  it("caches a font face when the browser actually requests it", async () => {
+    const w = worker();
+    await w.lifecycle("install");
+    const font = "/_next/static/media/f.woff2";
+    expect(w.saved()).not.toContain(font);
+    await w.request(font, "no-cors");
+    expect(w.saved()).toContain(font);
+  });
+
+  it("serves a requested font from cache after the network disappears", async () => {
+    const w = worker();
+    await w.lifecycle("install");
+    const font = "/_next/static/media/f.woff2";
+    const first = (await w.request(font, "no-cors")) as Fetched;
+    const fetchCount = w.fetch.mock.calls.length;
+
+    w.fetch.mockRejectedValue(new Error("offline"));
+    const second = (await w.request(font, "no-cors")) as Fetched;
+
+    expect(second.body).toBe(first.body);
+    expect(w.fetch).toHaveBeenCalledTimes(fetchCount);
   });
 
   it("never answers or keeps the API, sign-in, writes or other sites", async () => {
@@ -128,9 +156,26 @@ describe("service worker", () => {
     expect(((await w.request("/history")) as Fetched).body).toBe("offline");
   });
 
+  it("keeps a visited guide and the privacy page for later", async () => {
+    const w = worker();
+    await w.lifecycle("install");
+    await w.request("/guides/word-parts");
+    await w.request("/privacy");
+    await w.request("/guides/a/b");
+    expect(w.saved()).not.toContain("/guides/a/b");
+    w.fetch.mockRejectedValue(new Error("offline"));
+    for (const path of ["/guides/word-parts", "/privacy"])
+      expect(((await w.request(path)) as Fetched).body).toBe(`page ${path}`);
+    expect(((await w.request("/guides/unvisited")) as Fetched).body).toBe(
+      "offline",
+    );
+  });
+
   it("keeps the files of saved pages when it trims old ones", async () => {
     const w = worker();
     await w.lifecycle("install");
+    // A font fetched by the browser is a dependency of the saved page too.
+    await w.request("/_next/static/media/f.woff2", "no-cors");
     for (let i = 0; i < 160; i++)
       await w.request(`/_next/static/${i}.js`, "no-cors");
     const saved = w.saved();

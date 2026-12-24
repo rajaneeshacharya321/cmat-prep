@@ -17,6 +17,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "weekly",
       priority: 1,
     },
+    {
+      url: new URL("/privacy", siteUrl).toString(),
+      changeFrequency: "yearly",
+      priority: 0.3,
+    },
     ...paths.map((path) => ({
       url: new URL(path, siteUrl).toString(),
       changeFrequency: "monthly" as const,

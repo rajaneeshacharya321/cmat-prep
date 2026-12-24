@@ -1,6 +1,8 @@
 // Browser side of /api/editor/reports (t207). The database decides who is an
 // editor; this only asks and checks the shape of the answer.
 
+import { timedFetch } from "./timed-fetch";
+
 export const REPORT_STATUSES = ["open", "seen", "fixed", "rejected"] as const;
 export type ReportStatus = (typeof REPORT_STATUSES)[number];
 export type HandledStatus = Exclude<ReportStatus, "open">;
@@ -59,7 +61,7 @@ async function call(
 
 export async function fetchReports(
   status: ReportStatus,
-  fetcher: typeof fetch = fetch,
+  fetcher: typeof fetch = timedFetch,
 ): Promise<EditorResult<ReportQueue>> {
   const answer = await call(
     `/api/editor/reports?status=${status}`,
@@ -76,7 +78,7 @@ export async function fetchReports(
 export async function markReport(
   id: string,
   status: HandledStatus,
-  fetcher: typeof fetch = fetch,
+  fetcher: typeof fetch = timedFetch,
 ): Promise<EditorResult<unknown>> {
   return call(
     "/api/editor/reports",

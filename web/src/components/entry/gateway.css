@@ -90,13 +90,24 @@
   background: none;
   color: inherit;
   box-shadow: none;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.4;
+  gap: 4px 8px;
+}
+
+.home .gate .welcome a {
+  min-height: 48px;
+  padding-inline: 20px;
+  font-size: 14px;
+  box-shadow: 3px 3px 0 var(--print);
 }
 
 /* a returning visitor on a narrow screen: the welcome line and the way back to
    the desk take the whole strip (the other buttons are in the header) */
 @media not all and (min-width: 1320px) {
+  .home .gate-card:has(.welcome) {
+    padding-block: 6px;
+  }
   .home .gate-card:has(.welcome) .gate-stub,
   .home .gate-card:has(.welcome) .gate-quick,
   .home

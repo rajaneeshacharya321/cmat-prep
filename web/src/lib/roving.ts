@@ -45,6 +45,7 @@ function onBlur(event: FocusEvent<HTMLElement>) {
   if (group.contains(event.relatedTarget)) return;
   const stops = buttons(group);
   const chosen =
+    stops.find((b) => b.getAttribute("aria-current") === "step") ??
     stops.find((b) => b.getAttribute("aria-pressed") === "true") ??
     stops.find((b) => b.dataset.first === "true") ??
     stops[0];

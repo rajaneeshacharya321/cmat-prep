@@ -9,6 +9,15 @@ const now = new Date(2026, 11, 24, 15).getTime();
 describe("topic practice sheet", () => {
   it("counts on the desk like any sheet", () => {
     const sheet = practiceSheet("Verbal", 7, 10, now);
+    expect(sheet).toEqual({
+      at: now,
+      score: 7,
+      total: 10,
+      answered: 10,
+      weakest: "Verbal",
+      parts: [{ category: "Verbal", right: 7, total: 10 }],
+      name: "Practice: Verbal",
+    });
     expect(parseSheets(JSON.stringify([sheet]))).toEqual([sheet]);
     expect(todayCount([sheet], now)).toBe(10);
     expect(weakSpots([sheet])).toEqual([

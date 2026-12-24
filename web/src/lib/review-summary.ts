@@ -23,6 +23,74 @@ export type SectionSummary = {
 
 type Marking = Pick<MockFormat, "marksPerCorrect" | "marksLostPerWrong">;
 
+export type SectionResultInput = {
+  total: number;
+  correct: number;
+  wrong: number;
+  blank: number;
+};
+
+export type SectionResultRow = {
+  section: string;
+  total: number;
+  right: number;
+  wrong: number;
+  blank: number;
+  /** Right answers out of all questions, 0 to 1. */
+  share: number;
+  marks?: number;
+  averageSeconds?: number;
+};
+
+type SectionMarking = {
+  marksPerCorrect: number;
+  marksLostPerWrong: number;
+};
+
+type SectionQuestionTime = {
+  section: string;
+  secondsSpent?: number | null;
+};
+
+// The attempt API currently returns counts, not per-section marks or time.
+// This view keeps the screen honest and never derives missing fields.
+export function sectionResultRows(
+  sections: Readonly<Record<string, SectionResultInput>>,
+  marking?: SectionMarking,
+  questions?: readonly SectionQuestionTime[],
+  timingTracked = false,
+): SectionResultRow[] {
+  return Object.entries(sections).map(([section, result]) => {
+    const row: SectionResultRow = {
+      section,
+      total: result.total,
+      right: result.correct,
+      wrong: result.wrong,
+      blank: result.blank,
+      share: result.total > 0 ? result.correct / result.total : 0,
+    };
+    if (marking) {
+      row.marks =
+        result.correct * marking.marksPerCorrect -
+        result.wrong * marking.marksLostPerWrong;
+    }
+    if (timingTracked && questions) {
+      const inSection = questions.filter(
+        (question) => question.section === section,
+      );
+      row.averageSeconds = inSection.length
+        ? Math.round(
+            inSection.reduce(
+              (total, question) => total + (question.secondsSpent ?? 0),
+              0,
+            ) / inSection.length,
+          )
+        : 0;
+    }
+    return row;
+  });
+}
+
 /** Sections come out in the order they first appear in the answers. */
 export function sectionSummaries(
   answers: readonly GradedAnswer[],

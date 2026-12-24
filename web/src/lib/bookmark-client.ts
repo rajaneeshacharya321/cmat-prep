@@ -3,12 +3,12 @@
 
 import type { FetchLike } from "./attempt-client";
 import type { BookmarkPage } from "./bookmarks-api";
+import { timedFetch } from "./timed-fetch";
 
 export type BookmarkResult<T> =
   { ok: true; value: T } | { ok: false; error: string };
 
 const URL_PATH = "/api/bookmarks";
-const send: FetchLike = (input, init) => fetch(input, init);
 
 async function call(
   doFetch: FetchLike,
@@ -35,7 +35,7 @@ async function call(
 export async function toggleBookmark(
   questionId: string,
   on: boolean,
-  doFetch: FetchLike = send,
+  doFetch: FetchLike = timedFetch,
 ) {
   return (await call(doFetch, URL_PATH, {
     method: "POST",
@@ -47,7 +47,7 @@ export async function toggleBookmark(
 // Newest first. Pass the last page's `next` as before to read on.
 export async function loadBookmarks(
   before: string | null = null,
-  doFetch: FetchLike = send,
+  doFetch: FetchLike = timedFetch,
 ) {
   const query = before === null ? "" : `?before=${encodeURIComponent(before)}`;
   return (await call(

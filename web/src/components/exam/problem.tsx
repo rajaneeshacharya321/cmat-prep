@@ -1,4 +1,9 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+import { signInHref } from "@/lib/after-sign-in";
 import { errorMessage } from "@/lib/exam-screen";
 
 export function Problem({
@@ -8,11 +13,14 @@ export function Problem({
   code: string;
   onRetry?: () => void;
 }) {
+  const path = usePathname();
   return (
     <div className="xm-card" role="alert">
       <p>{errorMessage(code)}</p>
       <div className="xm-row">
-        {code === "not_signed_in" ? <Link href="/sign-in">Sign in</Link> : null}
+        {code === "not_signed_in" ? (
+          <Link href={signInHref(path)}>Sign in</Link>
+        ) : null}
         {code === "accounts_off" ? (
           <Link href="/sample">Try the sample test</Link>
         ) : null}

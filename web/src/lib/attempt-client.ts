@@ -20,6 +20,7 @@ import {
   type AttemptView,
   type Pending,
 } from "./attempt-run";
+import { timedFetch } from "./timed-fetch";
 
 export type FetchLike = (
   input: string,
@@ -39,6 +40,7 @@ export type AttemptErrorCode =
   | "rate_limited"
   | "too_large"
   | "test_expired"
+  | "too_many_attempts"
   | "server_error"
   | "network";
 
@@ -68,6 +70,7 @@ const CODES: readonly AttemptErrorCode[] = [
   "rate_limited",
   "too_large",
   "test_expired",
+  "too_many_attempts",
   "server_error",
 ];
 
@@ -75,13 +78,16 @@ export type AttemptClientOptions = {
   fetch?: FetchLike;
   base?: string;
   now?: () => number;
+  // A change is numbered at least this high. The screen passes the clock, so two
+  // tabs never give the same number and the later tick wins (t382).
+  seqFloor?: () => number;
 };
 
 export function createAttemptClient(options: AttemptClientOptions = {}) {
-  const doFetch: FetchLike =
-    options.fetch ?? ((input, init) => fetch(input, init));
+  const doFetch: FetchLike = options.fetch ?? timedFetch;
   const base = options.base ?? "/api/attempts";
   const now = options.now ?? (() => Date.now());
+  const seqFloor = options.seqFloor ?? (() => 0);
 
   let view: AttemptView | null = null;
   let offset = 0;
@@ -191,7 +197,11 @@ export function createAttemptClient(options: AttemptClientOptions = {}) {
         const held = current.questions.find(
           (q) => q.position === change.position,
         );
-        if (held && change.seq > held.seq) {
+        const answerMatchesKind =
+          held?.kind === "numeric"
+            ? change.chosen === null
+            : change.number === undefined;
+        if (held && answerMatchesKind && change.seq > held.seq) {
           pending = queueChange(pending, change);
         }
       }
@@ -209,14 +219,26 @@ export function createAttemptClient(options: AttemptClientOptions = {}) {
       chosen: number | null,
       flagged: boolean,
       number?: number | null,
+      secondsSpent?: number,
     ) {
       const current = need();
+      // The screen also calls this just to record time. Only a changed answer or
+      // flag goes to the clock, or a stale tab would outrank a newer tick.
+      const held = withPending(current, pending).find(
+        (q) => q.position === position,
+      );
+      const changed =
+        !held ||
+        held.chosen !== chosen ||
+        held.flagged !== flagged ||
+        (number !== undefined && (held.number ?? null) !== number);
       pending = queueChange(pending, {
         position,
         chosen,
         ...(number === undefined ? {} : { number }),
         flagged,
-        seq: nextSeq(current, pending),
+        ...(secondsSpent === undefined ? {} : { secondsSpent }),
+        seq: Math.max(nextSeq(current, pending), changed ? seqFloor() : 0),
       });
     },
 

@@ -2,6 +2,7 @@
 // checked with the same parser as the server.
 
 import { parseTestList, type TestList } from "./tests-api";
+import { timedFetch } from "./timed-fetch";
 
 export class TestsError extends Error {
   constructor(
@@ -21,7 +22,7 @@ export class TestsError extends Error {
 }
 
 export async function fetchTests(
-  fetcher: typeof fetch = fetch,
+  fetcher: typeof fetch = timedFetch,
 ): Promise<TestList> {
   let response: Response;
   try {

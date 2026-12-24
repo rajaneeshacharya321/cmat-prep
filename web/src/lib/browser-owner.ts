@@ -6,7 +6,7 @@ import { ATTEMPT_KEY } from "./attempt";
 import { CANDIDATE_KEY } from "./candidate";
 import { SHEETS_KEY } from "./desk";
 import { EXAM_DATE_AT_KEY, EXAM_DATE_KEY } from "./exam-date";
-import { MISTAKES_KEY } from "./mistake-notebook";
+import { MISTAKES_DONE_KEY, MISTAKES_KEY } from "./mistake-notebook";
 import { STUDY_PROFILE_KEY } from "./study-profile";
 
 export const OWNER_KEY = "cmat-account";
@@ -17,6 +17,7 @@ export const PERSONAL_KEYS = [
   EXAM_DATE_KEY,
   EXAM_DATE_AT_KEY,
   MISTAKES_KEY,
+  MISTAKES_DONE_KEY,
   CANDIDATE_KEY,
   STUDY_PROFILE_KEY,
 ];

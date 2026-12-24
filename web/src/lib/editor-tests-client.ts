@@ -81,6 +81,10 @@ export function setTestPublished(
   return call(one(slug), JSON.stringify({ published }), fetcher);
 }
 
+export function deleteTest(slug: string, fetcher: typeof fetch = fetch) {
+  return call(one(slug), JSON.stringify({ delete: true }), fetcher);
+}
+
 // The text an editor pasted. Refused here only when it is not a JSON object.
 export async function saveEditorTest(
   text: string,

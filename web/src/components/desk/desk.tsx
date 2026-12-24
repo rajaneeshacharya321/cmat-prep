@@ -35,7 +35,10 @@ import { DateNote } from "./date-note";
 import { NotebookCard } from "./notebook-card";
 import { PlanCard } from "./plan-card";
 import { ProfilePrompt } from "./profile-prompt";
+import { ReadinessCard } from "./readiness-card";
+import { SavedQuestionsCard } from "./saved-questions-card";
 import "./desk.css";
+import "./desk-redesign.css";
 
 const never = () => () => {};
 
@@ -312,19 +315,23 @@ export function Desk() {
           </Link>
         </header>
         {sheets && (
-          <div className="desk-grid">
-            <div className="desk-col">
-              {attempt && <ContinueCard attempt={attempt} />}
-              <NotebookCard now={now} />
-              <SheetsCard sheets={sheets} now={now} />
-            </div>
-            <div className="desk-col">
-              <TodayCard sheets={sheets} now={now} />
-              <WeekCard sheets={sheets} now={now} />
-              <WeakCard sheets={sheets} />
-              <PlanCard sheets={sheets} now={now} />
+          <div className="desk-layout">
+            <div className="desk-sidebar">
               <DateNote now={now} />
             </div>
+            <section className="desk-main" aria-label="Study progress">
+              {attempt && <ContinueCard attempt={attempt} />}
+              <div className="desk-cards">
+                <TodayCard sheets={sheets} now={now} />
+                <WeekCard sheets={sheets} now={now} />
+                <WeakCard sheets={sheets} />
+                <PlanCard sheets={sheets} now={now} />
+                <ReadinessCard sheets={sheets} />
+                <NotebookCard now={now} />
+                <SavedQuestionsCard />
+                <SheetsCard sheets={sheets} now={now} />
+              </div>
+            </section>
           </div>
         )}
       </main>

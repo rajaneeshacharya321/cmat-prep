@@ -24,13 +24,16 @@ let db: PGlite;
 type View = {
   id: string;
   status: string;
-  questions: Record<string, unknown>[];
+  timingTracked: boolean;
+  questions: (Record<string, unknown> & { secondsSpent?: number | null })[];
   result: null | {
     score: number;
     correct: number;
     wrong: number;
     blank: number;
     sections: Record<string, unknown>;
+    marksPerCorrect: number;
+    marksLostPerWrong: number;
   };
 };
 
@@ -171,6 +174,7 @@ describe("what a browser cannot do", () => {
 describe("taking a test", () => {
   it("resumes the open attempt instead of making another", async () => {
     const first = await start(ALICE);
+    expect(first.timingTracked).toBe(true);
     await save(ALICE, first.id, [{ position: 1, chosen: 2, seq: 1 }]);
     const again = await start(ALICE);
     expect(again.id).toBe(first.id);
@@ -181,6 +185,51 @@ describe("taking a test", () => {
     await save(ALICE, id, [{ position: 0, chosen: 3, seq: 5 }]);
     await save(ALICE, id, [{ position: 0, chosen: 1, seq: 4 }]);
     expect((await get(ALICE, id)).questions[0]?.chosen).toBe(3);
+  });
+  it("stores cumulative question seconds without double counting or changing the score", async () => {
+    const { id } = await start(ALICE);
+    await save(ALICE, id, [
+      { position: 0, chosen: null, flagged: false, seq: 1, secondsSpent: 30 },
+    ]);
+    expect((await get(ALICE, id)).questions[0]?.secondsSpent).toBe(30);
+
+    // A newer cumulative value cannot lower the saved time; an old sequence
+    // cannot overwrite either the answer or the timer.
+    await save(ALICE, id, [
+      { position: 0, chosen: null, flagged: false, seq: 2, secondsSpent: 12 },
+    ]);
+    await save(ALICE, id, [
+      { position: 0, chosen: 3, flagged: false, seq: 1, secondsSpent: 90 },
+    ]);
+    expect((await get(ALICE, id)).questions[0]).toMatchObject({
+      chosen: null,
+      secondsSpent: 30,
+    });
+
+    await expect(
+      save(ALICE, id, [
+        {
+          position: 0,
+          chosen: 1,
+          flagged: false,
+          seq: 3,
+          secondsSpent: 21_601,
+        },
+      ]),
+    ).rejects.toThrow(/bad_input/);
+    const done = await submit(ALICE, id);
+    expect(done.result?.score).toBe(0);
+    expect(done.questions[0]?.secondsSpent).toBe(30);
+  });
+  it("does not pretend historical attempts have timing data", async () => {
+    const { id } = await start(ALICE);
+    await db.query(
+      "update public.attempts set timing_enabled = false where id = $1",
+      [id],
+    );
+    const old = await get(ALICE, id);
+    expect(old.timingTracked).toBe(false);
+    expect(old.questions[0]?.secondsSpent).toBeNull();
   });
   it("lets an answer be cleared", async () => {
     const { id } = await start(ALICE);
@@ -206,6 +255,8 @@ describe("taking a test", () => {
         verbal: { total: 2, correct: 2, wrong: 0, blank: 0 },
         logical: { total: 2, correct: 0, wrong: 1, blank: 1 },
       },
+      marksPerCorrect: 1,
+      marksLostPerWrong: 0.25,
     });
     expect(done.questions[2]).toMatchObject({
       correct: 2,

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { securityHeaders } from "@/lib/security-headers";
@@ -27,5 +28,23 @@ describe("securityHeaders", () => {
     expect(value("Strict-Transport-Security")).toBe("max-age=63072000");
     const keys = securityHeaders.map((h) => h.key);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("disables unused browser capabilities", () => {
+    expect(value("Permissions-Policy")).toBe(
+      "camera=(), microphone=(), geolocation=()",
+    );
+  });
+
+  it("applies security headers globally and keeps the service worker uncached", () => {
+    const config = readFileSync(
+      new URL("../../next.config.ts", import.meta.url),
+      "utf8",
+    );
+
+    expect(config).toMatch(/source: "\/:path\*", headers: securityHeaders/);
+    expect(config).toMatch(
+      /source: "\/sw\.js",\s*headers: \[\{ key: "Cache-Control", value: "no-cache" \}\]/,
+    );
   });
 });

@@ -8,5 +8,9 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts"],
+    // Each database test builds a Postgres in memory. With one worker per core,
+    // and other work on the PC, their 60 s setup limit has been passed and whole
+    // files were skipped as failures.
+    maxWorkers: "50%",
   },
 });

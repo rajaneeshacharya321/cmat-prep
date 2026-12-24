@@ -28,6 +28,23 @@ const pages = findPages(appDir).map((file) => {
 // The resume page is a second state of the sample test, so it keeps its title.
 const sharesTitle = new Set(["/sample/resume"]);
 
+const privateRoutes = [
+  "/account",
+  "/admin/stats",
+  "/admin/notices",
+  "/admin/tests",
+  "/admin/reports",
+  "/history",
+  "/mistakes",
+  "/tests",
+  "/tests/[id]",
+  "/sample",
+  "/sample/resume",
+  "/dashboard",
+  "/sign-in",
+  "/notices",
+];
+
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.resetModules();
@@ -50,6 +67,15 @@ describe("page titles", () => {
       .filter((p) => p.title && !sharesTitle.has(p.route))
       .map((p) => p.title);
     expect(new Set(titles).size).toBe(titles.length);
+  });
+});
+
+describe("private page indexing", () => {
+  it("marks every known student, admin and test route noindex", () => {
+    const missing = privateRoutes.filter(
+      (route) => !pages.find((page) => page.route === route)?.noIndex,
+    );
+    expect(missing).toEqual([]);
   });
 });
 

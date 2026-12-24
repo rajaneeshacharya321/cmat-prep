@@ -1,6 +1,7 @@
 "use client";
 
 import { type CSSProperties, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { DAILY_GOAL, saveSheet, type Sheet, todayCount } from "@/lib/desk";
 import { readExamDate, watchExamDate } from "@/lib/exam-date";
 import { saveAnswers } from "@/lib/mistake-notebook";
@@ -105,6 +106,11 @@ export function PlanCard({ sheets, now }: { sheets: Sheet[]; now: number }) {
           })}
         </ol>
       )}
+      <p className="desk-row">
+        <Link className="desk-btn" href="/study-plan">
+          View full plan
+        </Link>
+      </p>
       {run === null && topics.length > 0 && (
         <p className="desk-row">
           {topics.map((topic) => (

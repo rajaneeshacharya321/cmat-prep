@@ -4,9 +4,12 @@ import { useEffect } from "react";
 
 import { watchSheets } from "@/lib/desk";
 import { watchExamDate } from "@/lib/exam-date";
+import { watchMistakes } from "@/lib/mistake-notebook";
+import { syncNotebook } from "@/lib/notebook-sync-client";
 import { syncProfile, syncStudyProfile } from "@/lib/profile-sync-client";
 import { watchStudyProfile } from "@/lib/study-profile";
 import { syncSheets } from "@/lib/sheet-sync-client";
+import { needsSync } from "@/lib/sync-trigger";
 import { authConfig } from "@/lib/supabase/config";
 import { loadBrowserAuthClient, whenSession } from "@/lib/supabase/session";
 
@@ -44,12 +47,15 @@ export function AccountSync() {
             // and clears this browser for them before anything is sent.
             if (userId === id) await syncProfile(supabase, id);
             if (userId === id) await syncStudyProfile(supabase, id);
+            if (userId === id) await syncNotebook(supabase, id);
           } while (again && !stopped && userId);
         } finally {
           running = false;
         }
       };
-      const onChange = () => void run();
+      const onChange = (event?: Event) => {
+        if (needsSync(event)) void run();
+      };
 
       const { data } = supabase.auth.onAuthStateChange((_event, session) => {
         userId = session?.user.id ?? null;
@@ -59,6 +65,7 @@ export function AccountSync() {
       const stopSheets = watchSheets(onChange);
       const stopExamDate = watchExamDate(onChange);
       const stopStudy = watchStudyProfile(onChange);
+      const stopMistakes = watchMistakes(onChange);
       window.addEventListener("online", onChange);
 
       cleanup = () => {
@@ -66,6 +73,7 @@ export function AccountSync() {
         stopSheets();
         stopExamDate();
         stopStudy();
+        stopMistakes();
         window.removeEventListener("online", onChange);
       };
     };

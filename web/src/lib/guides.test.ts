@@ -1,7 +1,8 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { guides, isPublished } from "./guides";
+import { createPageMetadata } from "./seo";
 
 const dir = fileURLToPath(new URL("../app/guides", import.meta.url));
 const examples = guides.flatMap((guide) =>
@@ -29,6 +30,58 @@ describe("study guides", () => {
       expect(reviewedBy === null, slug).toBe(reviewedOn === null);
       if (reviewedOn) expect(reviewedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }
+  });
+
+  it("publishes only with a nonblank reviewer and a real ISO calendar date", () => {
+    const base = guides[0];
+    const valid = {
+      ...base,
+      reviewedBy: "Editorial reviewer",
+      reviewedOn: "2026-02-28",
+    };
+    expect(isPublished(valid)).toBe(true);
+    for (const reviewedBy of ["", "   ", "\n\t"]) {
+      expect(isPublished({ ...valid, reviewedBy })).toBe(false);
+    }
+    for (const reviewedOn of [
+      "",
+      "2026-2-08",
+      "2026-02-29",
+      "2025-02-29",
+      "2026-13-01",
+      "2026-00-10",
+      "2026-04-31",
+      "2026-02-28T00:00:00Z",
+      "not-a-date",
+    ]) {
+      expect(isPublished({ ...valid, reviewedOn })).toBe(false);
+    }
+    expect(isPublished({ ...valid, reviewedBy: null })).toBe(false);
+    expect(isPublished({ ...valid, reviewedOn: null })).toBe(false);
+  });
+
+  it("keeps all current guides as drafts", () => {
+    expect(guides.every((guide) => !isPublished(guide))).toBe(true);
+  });
+
+  it("keeps every guide route tied to publication state for noindex", () => {
+    for (const guide of guides) {
+      const source = readFileSync(`${dir}/${guide.slug}/page.tsx`, "utf8");
+      expect(source, guide.slug).toContain("noIndex: !isPublished(guide)");
+    }
+    expect(
+      createPageMetadata({
+        title: "Draft guide",
+        description: "Unreviewed draft",
+        noIndex: true,
+      }).robots,
+    ).toEqual({ index: false, follow: false });
+    expect(
+      createPageMetadata({
+        title: "Reviewed guide",
+        description: "Reviewed guide",
+      }).robots,
+    ).toBeUndefined();
   });
 
   it("puts only reviewed guides in the sitemap", async () => {

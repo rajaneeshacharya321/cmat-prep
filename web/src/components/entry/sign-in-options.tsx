@@ -3,16 +3,24 @@
 import Link from "next/link";
 import { useState, type FormEvent, type MouseEvent } from "react";
 
+import { callbackUrl, nextFromSearch } from "@/lib/after-sign-in";
 import { signInWithCode, type CodeResult } from "@/lib/email-code";
+import {
+  secondsToWait,
+  sendFailure,
+  waitMessage,
+  type Sent,
+} from "@/lib/email-resend";
 import { authConfig } from "@/lib/supabase/config";
 import { loadBrowserAuthClient } from "@/lib/supabase/session";
+import { useSignedIn } from "@/lib/supabase/use-signed-in";
 
 import { GoogleButton } from "./google-button";
 
 type Status =
   | { kind: "idle" }
   | { kind: "sending" }
-  | { kind: "sent" }
+  | { kind: "sent"; note?: string }
   | { kind: "error"; text: string };
 
 const CODE_PROBLEMS: Record<Exclude<CodeResult, "ok">, string> = {
@@ -24,10 +32,12 @@ const CODE_PROBLEMS: Record<Exclude<CodeResult, "ok">, string> = {
 // The real way in, shown only when Supabase is set up (T-131). The links keep
 // their guest address, so the desk still opens if a script fails to run.
 export function SignInOptions() {
+  const signedIn = useSignedIn();
   const [showEmail, setShowEmail] = useState(false);
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
 
+  const [last, setLast] = useState<Sent | null>(null);
   const [code, setCode] = useState("");
   const [codeProblem, setCodeProblem] = useState("");
   const [checking, setChecking] = useState(false);
@@ -46,14 +56,15 @@ export function SignInOptions() {
       // The sign-in library did not load: same as a failed check.
     }
     // A full load, so every part of the desk sees the new session.
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    if (result === "ok") return window.location.assign("/dashboard");
+    if (result === "ok") {
+      return window.location.assign(nextFromSearch(window.location.search));
+    }
     setCodeProblem(CODE_PROBLEMS[result]);
     setChecking(false);
   }
 
   function redirectTo() {
-    return `${window.location.origin}/auth/callback?next=/dashboard`;
+    return callbackUrl(window.location.origin, window.location.search);
   }
 
   async function google(event: MouseEvent<HTMLAnchorElement>) {
@@ -81,6 +92,12 @@ export function SignInOptions() {
     event.preventDefault();
     const config = authConfig();
     if (!config || !email.trim()) return;
+    const wait = secondsToWait(last, email, Date.now());
+    if (wait > 0) {
+      // Still "sent", so the box for the code stays.
+      setStatus({ kind: "sent", note: waitMessage(wait) });
+      return;
+    }
     setStatus({ kind: "sending" });
     try {
       const supabase = await loadBrowserAuthClient(config);
@@ -89,17 +106,36 @@ export function SignInOptions() {
         options: { emailRedirectTo: redirectTo() },
       });
       if (error) throw error;
+      setLast({ email, at: Date.now() });
       setStatus({ kind: "sent" });
-    } catch {
-      setStatus({
-        kind: "error",
-        text: "The email link was not sent. Check the address and try again.",
-      });
+    } catch (error) {
+      setStatus({ kind: "error", text: sendFailure(error) });
     }
+  }
+
+  // Only ever true in the browser, so window is there to read.
+  if (signedIn) {
+    return (
+      <>
+        <p className="entry-status" role="status">
+          You are already signed in.
+        </p>
+        <p className="entry-back">
+          <Link href={nextFromSearch(window.location.search)}>Continue</Link>
+        </p>
+        <p className="entry-back">
+          <Link href="/account">Your account and data</Link>
+        </p>
+      </>
+    );
   }
 
   return (
     <>
+      <p>
+        Sign in with Google or an email link. Your sheets are kept with your
+        account.
+      </p>
       <GoogleButton href="/dashboard" onClick={google} />
       {showEmail ? (
         <form className="entry-form" onSubmit={emailLink}>
@@ -129,7 +165,8 @@ export function SignInOptions() {
         </button>
       )}
       <p className="entry-status" role="status">
-        {status.kind === "sent" && "Check your email for the sign-in link."}
+        {status.kind === "sent" &&
+          (status.note ?? "Check your email for the sign-in link.")}
         {status.kind === "error" && status.text}
       </p>
       {status.kind === "sent" && (

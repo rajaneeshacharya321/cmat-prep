@@ -1,9 +1,9 @@
 import { guardWrite, withStudent } from "@/lib/attempts-route";
 import { historyKey } from "@/lib/attempts-history";
-import { editorWriteGuard, getTest, setPublished } from "@/lib/editor-api";
+import { changeTest, editorWriteGuard, getTest } from "@/lib/editor-api";
 
 // Editors only. GET reads one test with its answers; POST {"published": true}
-// publishes or withdraws it.
+// publishes or withdraws it, and {"delete": true} removes an untaken one.
 type Context = { params: Promise<{ slug: string }> };
 
 export async function GET(request: Request, { params }: Context) {
@@ -20,7 +20,7 @@ export async function POST(request: Request, { params }: Context) {
   if ("reply" in guarded) return guarded.reply;
   const { slug } = await params;
   return withStudent(
-    (supabase) => setPublished(supabase, slug, guarded.body),
+    (supabase) => changeTest(supabase, slug, guarded.body),
     request,
   );
 }

@@ -1,5 +1,8 @@
+import { NextResponse } from "next/server";
+
 import { guardWrite, withStudent } from "@/lib/attempts-route";
 import { historyKey } from "@/lib/attempts-history";
+import { listMyReports, myReportsLimiter } from "@/lib/my-reports";
 import { reportQuestion, reportWriteGuard } from "@/lib/reports-api";
 
 // A signed-in student reports a question (docs/BACKEND-REPORTS.md, docs/T-053.md).
@@ -23,4 +26,22 @@ export async function POST(request: Request) {
     (supabase) => reportQuestion(supabase, guarded.body),
     request,
   );
+}
+
+// The student's own 50 newest reports and what became of them (t401).
+export async function GET(request: Request) {
+  const hit = myReportsLimiter.hit(historyKey(request));
+  if (!hit.ok) {
+    return NextResponse.json(
+      { error: "rate_limited" },
+      {
+        status: 429,
+        headers: {
+          "Cache-Control": "no-store",
+          "Retry-After": String(hit.retryAfter),
+        },
+      },
+    );
+  }
+  return withStudent(listMyReports, request);
 }

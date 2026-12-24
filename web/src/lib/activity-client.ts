@@ -2,6 +2,7 @@
 // checked with the same parser as the server.
 
 import { parseActivity, type Activity } from "./activity-api";
+import { timedFetch } from "./timed-fetch";
 
 export class ActivityError extends Error {
   constructor(
@@ -22,7 +23,7 @@ export class ActivityError extends Error {
 
 export async function fetchActivity(
   options: { days?: number; offset?: number } = {},
-  fetcher: typeof fetch = fetch,
+  fetcher: typeof fetch = timedFetch,
 ): Promise<Activity> {
   const query = new URLSearchParams();
   if (options.days !== undefined) query.set("days", String(options.days));

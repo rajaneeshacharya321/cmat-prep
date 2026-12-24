@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -14,6 +14,9 @@ import {
   DELETE_CONFIRMATION,
   EXPORT_FILENAME,
 } from "@/lib/account-words";
+import { signOutEverywhere } from "@/lib/sign-out-everywhere";
+import { authConfig } from "@/lib/supabase/config";
+import { loadBrowserAuthClient } from "@/lib/supabase/session";
 import { useSignedIn } from "@/lib/supabase/use-signed-in";
 
 const PROBLEMS: Record<string, string> = {
@@ -42,22 +45,59 @@ export function YourData({ accounts }: { accounts: boolean }) {
   const [closing, setClosing] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [email, setEmail] = useState("");
+
+  // Which account a delete or a close would empty, on a shared phone.
+  useEffect(() => {
+    const config = authConfig();
+    if (!signedIn || !config) return;
+    let stopped = false;
+    void loadBrowserAuthClient(config)
+      .then((supabase) => supabase.auth.getSession())
+      .then(({ data }) => {
+        if (!stopped) setEmail(data.session?.user.email ?? "");
+      })
+      // The page works without the line.
+      .catch(() => {});
+    return () => {
+      stopped = true;
+    };
+  }, [signedIn]);
 
   if (!accounts) {
     return (
-      <p className="mt-6 text-muted-foreground">
-        Accounts are not open yet. Your sheets stay in this browser only.
-      </p>
+      <div className="mt-6 space-y-2 text-muted-foreground">
+        <p>Accounts are not open yet. Your sheets stay in this browser only.</p>
+        <p>
+          Read the{" "}
+          <Link className="underline underline-offset-4" href="/privacy">
+            privacy and data note
+          </Link>
+          .
+        </p>
+      </div>
     );
   }
   if (!signedIn) {
     return (
-      <p className="mt-6 text-muted-foreground">
-        <Link className="underline underline-offset-4" href="/sign-in">
-          Sign in
-        </Link>{" "}
-        to download or delete what your account holds.
-      </p>
+      <div className="mt-6 space-y-2 text-muted-foreground">
+        <p>
+          <Link
+            className="underline underline-offset-4"
+            href="/sign-in?next=%2Faccount"
+          >
+            Sign in
+          </Link>{" "}
+          to download or delete what your account holds.
+        </p>
+        <p>
+          Read the{" "}
+          <Link className="underline underline-offset-4" href="/privacy">
+            privacy and data note
+          </Link>
+          .
+        </p>
+      </div>
     );
   }
 
@@ -85,14 +125,47 @@ export function YourData({ accounts }: { accounts: boolean }) {
     const result = await closeAccount();
     // A full load, so nothing on this page still believes it is signed in.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    if (result.ok) return window.location.assign("/");
+    if (result.ok) return window.location.assign("/sign-in?closed=1");
     setMessage(problem(result.error));
+    setBusy(false);
+  };
+
+  const everywhere = async () => {
+    const config = authConfig();
+    if (!config) return;
+    setBusy(true);
+    setMessage("");
+    const done = await signOutEverywhere(() => loadBrowserAuthClient(config));
+    // The page switches to its signed-out text by itself when it worked.
+    if (!done) setMessage("Could not sign out. Check your connection, retry.");
     setBusy(false);
   };
 
   return (
     <>
+      {email && (
+        <p className="mt-6 break-words">
+          Signed in as <strong>{email}</strong>.
+        </p>
+      )}
+      <p className="mt-6 text-sm text-muted-foreground">
+        Read the{" "}
+        <Link className="underline underline-offset-4" href="/privacy">
+          privacy and data note
+        </Link>
+        .
+      </p>
       <section className="mt-8">
+        <h2 className="text-lg font-semibold">Sign out everywhere</h2>
+        <p className="mt-2 text-muted-foreground">
+          For a lost or shared phone. Ends your sign-in on every device; another
+          device can take up to an hour to notice. Nothing is deleted.
+        </p>
+        <Button className="mt-4" disabled={busy} onClick={everywhere}>
+          Sign out on all devices
+        </Button>
+      </section>
+      <section className="mt-10">
         <h2 className="text-lg font-semibold">Download</h2>
         <p className="mt-2 text-muted-foreground">
           A file with your profile, saved sheets, test attempts, bookmarks,

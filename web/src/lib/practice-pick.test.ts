@@ -42,6 +42,23 @@ describe("pickPractice", () => {
     expect(pickPractice([], { kind: "bookmarks", ids: ["m1"] }, 5)).toEqual([]);
   });
 
+  it("uses each ID at most once in a small topic pool", () => {
+    const duplicates = [...pool, { id: "e1", category: "english" }];
+    const set = pickPractice(
+      duplicates,
+      { kind: "topic", category: "english" },
+      10,
+    );
+    expect(ids(set).sort()).toEqual(["e1", "e2"]);
+  });
+
+  it("returns no questions for an absent topic or fractional count", () => {
+    expect(
+      pickPractice(pool, { kind: "topic", category: "absent" }, 10),
+    ).toEqual([]);
+    expect(pickPractice(pool, { kind: "mixed" }, 1.5)).toEqual([]);
+  });
+
   it("does not change the pool", () => {
     const before = ids(pool);
     pickPractice(pool, { kind: "mixed" }, 5);

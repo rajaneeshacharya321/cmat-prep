@@ -1,0 +1,123 @@
+/* T-248: a calm dashboard frame with the exam date in its own paper sidebar. */
+.desk .desk-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  width: min(1180px, 100%);
+  margin: 0 auto;
+}
+
+.desk .desk-sidebar,
+.desk .desk-main {
+  min-width: 0;
+}
+
+.desk .desk-sidebar {
+  display: grid;
+  gap: 18px;
+  align-content: start;
+}
+
+.desk .desk-main {
+  display: grid;
+  gap: 18px;
+}
+
+.desk .desk-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+  min-width: 0;
+}
+
+.desk .desk-cards > .desk-card {
+  min-width: 0;
+}
+
+/* The date is a useful control, not a loose yellow sticky note. Keep the
+   project's punched-paper language, with a quiet red index line. */
+.desk .desk-sidebar .desk-note {
+  position: relative;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  padding: 22px 18px 22px 34px;
+  border-top: 5px solid var(--print);
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 22px 36px -20px rgb(0 0 0 / 55%);
+  transform: none;
+}
+
+.desk .desk-sidebar .desk-note::before {
+  content: "";
+  position: absolute;
+  top: 18px;
+  bottom: 18px;
+  left: 14px;
+  width: 7px;
+  background: repeating-linear-gradient(
+    to bottom,
+    #25231f 0 8px,
+    transparent 8px 18px
+  );
+}
+
+.desk .desk-sidebar .desk-note .desk-note-big {
+  font-size: 2rem;
+}
+
+.desk .desk-sidebar .desk-note input,
+.desk .desk-sidebar .desk-note select {
+  max-width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .desk .desk-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .desk .desk-sidebar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 620px) {
+  .desk {
+    padding: 14px 12px 44px;
+  }
+
+  .desk .desk-bar {
+    width: 100%;
+    gap: 10px;
+  }
+
+  .desk h1 {
+    font-size: 1.8rem;
+  }
+
+  .desk .desk-cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .desk .desk-card {
+    padding: 18px 16px 20px 32px;
+  }
+
+  .desk .desk-card::before {
+    left: 10px;
+    top: 18px;
+    bottom: 18px;
+    width: 7px;
+  }
+
+  .desk .desk-sidebar .desk-note {
+    padding: 20px 16px 20px 32px;
+  }
+}

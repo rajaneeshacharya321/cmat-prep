@@ -32,6 +32,7 @@ function view(
     startedAt: "",
     endsAt: "",
     serverNow: "",
+    timingTracked: false,
     questions,
     result: null,
   };

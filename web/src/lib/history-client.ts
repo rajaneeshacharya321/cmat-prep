@@ -3,6 +3,7 @@
 // ever sees the listed fields.
 
 import { parseHistory, type HistoryPage } from "./attempts-history";
+import { timedFetch } from "./timed-fetch";
 
 export class HistoryError extends Error {
   constructor(
@@ -23,7 +24,7 @@ export class HistoryError extends Error {
 
 export async function fetchHistory(
   options: { limit?: number; before?: string | null } = {},
-  fetcher: typeof fetch = fetch,
+  fetcher: typeof fetch = timedFetch,
 ): Promise<HistoryPage> {
   const query = new URLSearchParams();
   if (options.limit !== undefined) query.set("limit", String(options.limit));

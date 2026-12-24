@@ -4,7 +4,7 @@
 // The database still refuses anything it should; this is only sooner and
 // clearer, and keeps junk out of the RPC arguments.
 
-import type { AnswerChange } from "./attempt-run";
+import { MAX_QUESTION_SECONDS, type AnswerChange } from "./attempt-run";
 
 export type ApiResult = { status: number; body: unknown };
 
@@ -55,10 +55,8 @@ export function readAnswers(body: unknown): AnswerChange[] | null {
   const out: AnswerChange[] = [];
   for (const item of list) {
     if (typeof item !== "object" || item === null) return null;
-    const { position, chosen, flagged, seq, number } = item as Record<
-      string,
-      unknown
-    >;
+    const { position, chosen, flagged, seq, number, secondsSpent } =
+      item as Record<string, unknown>;
     if (!wholeNumber(position, MAX_POSITION)) return null;
     if (!wholeNumber(seq, Number.MAX_SAFE_INTEGER)) return null;
     if (typeof flagged !== "boolean") return null;
@@ -66,10 +64,17 @@ export function readAnswers(body: unknown): AnswerChange[] | null {
     if (number !== undefined && number !== null && !typedNumber(number)) {
       return null;
     }
+    if (
+      secondsSpent !== undefined &&
+      !wholeNumber(secondsSpent, MAX_QUESTION_SECONDS)
+    ) {
+      return null;
+    }
     out.push({
       position,
       chosen,
       ...(number === undefined ? {} : { number }),
+      ...(secondsSpent === undefined ? {} : { secondsSpent }),
       flagged,
       seq,
     });

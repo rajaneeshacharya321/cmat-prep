@@ -7,6 +7,10 @@
 
 import { z } from "zod";
 
+import { MAX_QUESTION_SECONDS } from "./question-time";
+
+export { addQuestionSeconds, MAX_QUESTION_SECONDS } from "./question-time";
+
 export const ATTEMPT_STATUSES = [
   "in_progress",
   "submitted",
@@ -34,6 +38,15 @@ const questionSchema = z
     number: numeric.nullable().optional(),
     flagged: z.boolean(),
     seq: z.number().int().min(0),
+    // Present after the timing migration; null means this question has not
+    // accumulated a visible-time tick yet.
+    secondsSpent: z
+      .number()
+      .int()
+      .min(0)
+      .max(MAX_QUESTION_SECONDS)
+      .nullable()
+      .optional(),
     // Only present once the attempt is over (20261224000300).
     questionId: z.string().optional(),
     // Only present once the attempt is over. A numeric question has a null
@@ -63,6 +76,8 @@ const resultSchema = z.object({
     }),
   ),
   submittedAt: z.string(),
+  marksPerCorrect: z.number().nonnegative().optional(),
+  marksLostPerWrong: z.number().nonnegative().optional(),
 });
 
 export const attemptViewSchema = z.object({
@@ -73,6 +88,7 @@ export const attemptViewSchema = z.object({
   startedAt: z.string(),
   endsAt: z.string(),
   serverNow: z.string(),
+  timingTracked: z.boolean().optional().default(false),
   questions: z.array(questionSchema),
   result: resultSchema.nullable(),
 });
@@ -134,6 +150,8 @@ export type AnswerChange = {
   // for a four-option question.
   number?: number | null;
   flagged: boolean;
+  // Cumulative visible seconds spent on this question, when timing is enabled.
+  secondsSpent?: number;
   // Counts up with every change on this device. The server keeps the highest.
   seq: number;
 };
@@ -145,7 +163,16 @@ export type Pending = ReadonlyMap<number, AnswerChange>;
 export function queueChange(pending: Pending, change: AnswerChange): Pending {
   const have = pending.get(change.position);
   if (have && have.seq >= change.seq) return pending;
-  return new Map(pending).set(change.position, change);
+  const secondsSpent = Math.max(
+    have?.secondsSpent ?? 0,
+    change.secondsSpent ?? 0,
+  );
+  return new Map(pending).set(change.position, {
+    ...change,
+    ...(have?.secondsSpent === undefined && change.secondsSpent === undefined
+      ? {}
+      : { secondsSpent }),
+  });
 }
 
 // The next number for a change: above every seq on the server and in the queue.
@@ -188,6 +215,9 @@ export function withPending(
       chosen: change.chosen,
       ...(change.number === undefined ? {} : { number: change.number }),
       flagged: change.flagged,
+      ...(change.secondsSpent === undefined
+        ? {}
+        : { secondsSpent: Math.max(q.secondsSpent ?? 0, change.secondsSpent) }),
       seq: change.seq,
     };
   });

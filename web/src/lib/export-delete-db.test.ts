@@ -32,6 +32,7 @@ type Exported = {
   exportedAt: string;
   profile: { examDate: string | null; examDateAt: number } | null;
   consents: { kind: string; version: string; accepted: boolean }[];
+  notebook: { done: Record<string, number> } | null;
   bookmarks: { questionId: string }[];
   reports: { questionId: string; note: string | null }[];
   sheets: { atMs: number; score: number; name: string | null }[];
@@ -46,6 +47,7 @@ type Exported = {
       chosen: number | null;
       number: number | null;
       flagged: boolean;
+      secondsSpent: number | null;
     }[];
   }[];
 };
@@ -58,6 +60,7 @@ type Deleted = {
     consents: number;
     bookmarks: number;
     reports: number;
+    notebook: number;
   };
 };
 
@@ -104,7 +107,8 @@ async function seed() {
   await db.exec(`
     truncate public.tests cascade;
     truncate public.sheets, public.profiles, public.consents,
-      public.bookmarks, public.question_reports;
+      public.bookmarks, public.question_reports,
+      public.mistake_notebooks;
     insert into public.tests (id, slug, title, duration_minutes, marks_per_correct, marks_lost_per_wrong, published)
     values
       ('10000000-0000-0000-0000-000000000001', 'mock-1', 'Mock 1', 90, 1, 0.25, true),
@@ -149,6 +153,8 @@ async function seed() {
       ('${ALICE}', 1766200000000, 9, 10, null, 10, null, 'Alice sheet 3'),
       ('${BOB}', 1766300000000, 4, 10, 'Verbal', 8, null, 'Bob sheet 1'),
       ('${BOB}', 1766400000000, 5, 10, null, 9, null, 'Bob sheet 2');
+    insert into public.mistake_notebooks (user_id, book)
+    values ('${ALICE}', '{"entries":[],"done":{"alice":1}}'), ('${BOB}', '{"entries":[],"done":{"bob":2}}');
     insert into public.profiles (user_id, exam_date, exam_date_at)
     values ('${ALICE}', '2027-05-20', 1766000000000), ('${BOB}', '2027-06-01', 1766100000000);
     insert into public.consents (user_id, kind, version, accepted, at)
@@ -271,6 +277,7 @@ describe("export_my_data", () => {
       "Alice sheet 3",
     ]);
     expect(out.attempts.map((a) => a.test)).toEqual(["mock-1", "mock-2"]);
+    expect(out.notebook).toEqual({ entries: [], done: { alice: 1 } });
     const done = out.attempts[0]!;
     expect(done).toMatchObject({
       status: "submitted",
@@ -278,8 +285,20 @@ describe("export_my_data", () => {
       score: 1.75,
     });
     expect(done.answers).toEqual([
-      { position: 0, chosen: 2, number: null, flagged: false },
-      { position: 1, chosen: null, number: 7.25, flagged: true },
+      {
+        position: 0,
+        chosen: 2,
+        number: null,
+        flagged: false,
+        secondsSpent: null,
+      },
+      {
+        position: 1,
+        chosen: null,
+        number: 7.25,
+        flagged: true,
+        secondsSpent: null,
+      },
     ]);
     expect(out.attempts[1]).toMatchObject({
       status: "in_progress",
@@ -384,6 +403,7 @@ describe("delete_my_data", () => {
         consents: 3,
         bookmarks: 1,
         reports: 1,
+        notebook: 1,
       },
     });
     expect(await count("sheets", ALICE)).toBe(0);
@@ -413,6 +433,7 @@ describe("delete_my_data", () => {
         consents: 0,
         bookmarks: 0,
         reports: 0,
+        notebook: 0,
       },
     });
     expect(await count("sheets", BOB)).toBe(2);
@@ -428,6 +449,7 @@ describe("delete_my_data", () => {
         consents: 0,
         bookmarks: 0,
         reports: 0,
+        notebook: 0,
       },
     });
     expect(await count("sheets", ALICE)).toBe(3);

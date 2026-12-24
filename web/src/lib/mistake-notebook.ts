@@ -9,6 +9,8 @@ export type Mistake = {
   // How many due reviews in a row went right.
   step: number;
   dueAt: number;
+  // When this record was last changed, so two devices can be merged.
+  seen?: number;
 };
 
 export type Answered = { id: string; category: string; correct: boolean };
@@ -89,6 +91,22 @@ export function parseNotebook(raw: string | null): Mistake[] {
 }
 
 export const MISTAKES_KEY = "cmat-mistakes";
+// Questions reviewed to the end, with when: an older copy on another device
+// must not bring them back.
+export const MISTAKES_DONE_KEY = "cmat-mistakes-done";
+export type Done = Record<string, number>;
+
+export function parseDone(raw: string | null): Done {
+  try {
+    const data: unknown = JSON.parse(raw ?? "{}");
+    if (typeof data !== "object" || data === null) return {};
+    return Object.fromEntries(
+      Object.entries(data).filter(([, at]) => Number.isFinite(at)),
+    ) as Done;
+  } catch {
+    return {};
+  }
+}
 // Fired on this page when the notebook changes; other tabs send "storage".
 export const MISTAKES_EVENT = "cmat:mistakes";
 
@@ -117,10 +135,17 @@ export function saveAnswers(
 ): boolean {
   try {
     const book = parseNotebook(localStorage.getItem(MISTAKES_KEY));
-    localStorage.setItem(
-      MISTAKES_KEY,
-      JSON.stringify(recordAnswers(book, answers, now)),
+    const before = new Set(book);
+    // Records the sheet changed are new objects; stamp those.
+    const next = recordAnswers(book, answers, now).map((entry) =>
+      before.has(entry) ? entry : { ...entry, seen: now },
     );
+    const kept = new Set(next.map((entry) => entry.id));
+    const done = parseDone(localStorage.getItem(MISTAKES_DONE_KEY));
+    for (const { id } of book) if (!kept.has(id)) done[id] = now;
+    for (const id of kept) delete done[id];
+    localStorage.setItem(MISTAKES_DONE_KEY, JSON.stringify(done));
+    localStorage.setItem(MISTAKES_KEY, JSON.stringify(next));
     // No window in the unit tests.
     if (typeof window !== "undefined") {
       window.dispatchEvent(new Event(MISTAKES_EVENT));

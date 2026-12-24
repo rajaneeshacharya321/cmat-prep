@@ -2,6 +2,7 @@
 // same parser as the server, so a screen only ever sees the listed fields.
 
 import { parseMistakes, type MistakesPage } from "./mistakes-api";
+import { timedFetch } from "./timed-fetch";
 
 export class MistakesError extends Error {
   constructor(
@@ -15,7 +16,7 @@ export class MistakesError extends Error {
 
 export async function fetchMistakes(
   offset = 0,
-  fetcher: typeof fetch = fetch,
+  fetcher: typeof fetch = timedFetch,
 ): Promise<MistakesPage> {
   let response: Response;
   try {

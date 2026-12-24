@@ -74,14 +74,21 @@ describe("GET /auth/callback", () => {
     exchange.mockResolvedValue({ error: { message: "bad code" } });
     const res = await call("code=abc&next=%2Fsample");
     expect(res.headers.get("location")).toBe(
-      `${ORIGIN}/sign-in?error=callback`,
+      `${ORIGIN}/sign-in?error=callback&next=%2Fsample`,
+    );
+  });
+
+  it("keeps no other site's address for the next try", async () => {
+    const res = await call("next=%2F%2Fevil.example");
+    expect(res.headers.get("location")).toBe(
+      `${ORIGIN}/sign-in?error=callback&next=%2Fdashboard`,
     );
   });
 
   it("goes back to sign-in without a code and does not call Supabase", async () => {
     const res = await call("next=%2Fsample");
     expect(res.headers.get("location")).toBe(
-      `${ORIGIN}/sign-in?error=callback`,
+      `${ORIGIN}/sign-in?error=callback&next=%2Fsample`,
     );
     expect(exchange).not.toHaveBeenCalled();
   });

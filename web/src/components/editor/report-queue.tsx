@@ -12,6 +12,7 @@ import {
   type ReportQueue as Queue,
   type ReportStatus,
 } from "@/lib/editor-client";
+import { reportTargetHref } from "@/lib/report-target";
 import { useSignedIn } from "@/lib/supabase/use-signed-in";
 
 const PROBLEMS: Record<string, string> = {
@@ -56,7 +57,10 @@ export function ReportQueue({ accounts }: { accounts: boolean }) {
   if (!signedIn) {
     return (
       <p className="mt-6 text-muted-foreground">
-        <Link className="underline underline-offset-4" href="/sign-in">
+        <Link
+          className="underline underline-offset-4"
+          href="/sign-in?next=%2Fadmin%2Freports"
+        >
           Sign in
         </Link>{" "}
         with an editor account.
@@ -107,6 +111,21 @@ export function ReportQueue({ accounts }: { accounts: boolean }) {
             <p className="text-sm text-muted-foreground">
               {report.test ?? "no test"} · {report.createdAt.slice(0, 10)}
             </p>
+            {report.test ? (
+              <p className="mt-2 text-sm">
+                <Link
+                  className="underline underline-offset-4"
+                  href={reportTargetHref(report.test, report.questionId)}
+                >
+                  Open question in test editor
+                </Link>
+              </p>
+            ) : (
+              <p className="mt-2 text-sm text-muted-foreground">
+                The original attempt was removed, so its test link is
+                unavailable.
+              </p>
+            )}
             {report.note && (
               <p className="mt-2 break-words whitespace-pre-wrap">
                 {report.note}

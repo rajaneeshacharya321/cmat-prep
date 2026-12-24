@@ -4,6 +4,14 @@ import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 
 import {
+  EXAM_DATE_MAX,
+  EXAM_DATE_MIN,
+  readExamDate,
+  saveExamDate,
+  usableExamDate,
+  watchExamDate,
+} from "@/lib/exam-date";
+import {
   asMinutes,
   asProgram,
   DAILY_MINUTES,
@@ -30,6 +38,9 @@ export function StudyProfileForm() {
     () => null,
   );
   const [message, setMessage] = useState("");
+  const date = useSyncExternalStore(watchExamDate, readExamDate, () => null);
+  // What is in the box while it is being typed; null shows the stored date.
+  const [draft, setDraft] = useState<string | null>(null);
   if (raw === null) return null;
   const profile = parseStudyProfile(raw);
 
@@ -40,16 +51,54 @@ export function StudyProfileForm() {
         : "This browser blocks storage, so it was not saved.",
     );
 
+  // A half-typed date arrives as "" or an odd year: only a usable one is saved,
+  // so editing never wipes the date. Removing it has its own button.
+  const typeDate = (value: string) => {
+    setDraft(value);
+    if (!usableExamDate(value)) return;
+    saveExamDate(value);
+    setMessage(
+      readExamDate() === value
+        ? "Saved."
+        : "This browser blocks storage, so it was not saved.",
+    );
+  };
+
   return (
     <section className="mt-8">
       <h2 className="text-lg font-semibold">Your study</h2>
       <p className="mt-2 text-muted-foreground">
-        Both are optional. Your exam date is set on{" "}
+        All are optional. They shape the study plan on{" "}
         <Link className="underline underline-offset-4" href="/dashboard">
           your desk
         </Link>
         .
       </p>
+      <label className="mt-4 block text-sm">
+        Your exam date (AD)
+        <input
+          type="date"
+          className={field}
+          min={EXAM_DATE_MIN}
+          max={EXAM_DATE_MAX}
+          value={draft ?? date ?? ""}
+          onChange={(e) => typeDate(e.target.value)}
+          onBlur={() => setDraft(null)}
+        />
+      </label>
+      {date && (
+        <button
+          type="button"
+          className="mt-2 text-sm underline underline-offset-4"
+          onClick={() => {
+            setDraft(null);
+            saveExamDate(null);
+            setMessage("Exam date removed.");
+          }}
+        >
+          Remove the exam date
+        </button>
+      )}
       <label className="mt-4 block text-sm">
         Programme you are aiming for
         <select

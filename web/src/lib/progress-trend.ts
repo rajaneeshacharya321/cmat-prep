@@ -116,3 +116,10 @@ export function weekShares(
     return { start, right, total, percent };
   });
 }
+
+// What to add after a section's score, or null when there is too little to say.
+export function trendWords(trend: Trend | undefined): string | null {
+  if (!trend || trend.direction === "thin") return null;
+  if (trend.direction === "flat") return "about the same as before";
+  return `${trend.direction} ${Math.abs(trend.change)} points`;
+}

@@ -6,6 +6,11 @@ import { readExamDate, watchExamDate } from "@/lib/exam-date";
 import { saveAnswers } from "@/lib/mistake-notebook";
 import { pickPractice } from "@/lib/practice-pick";
 import { questionId, samplePaper } from "@/lib/sample-test";
+import {
+  parseStudyProfile,
+  readStudyProfileRaw,
+  watchStudyProfile,
+} from "@/lib/study-profile";
 import { buildStudyPlan, planDayLabel, planLine } from "@/lib/study-plan";
 import { practiceSheet } from "@/lib/topic-practice";
 import { Question } from "./question";
@@ -58,9 +63,22 @@ export function PlanCard({ sheets, now }: { sheets: Sheet[]; now: number }) {
     () => null,
   );
   const [run, setRun] = useState<Run | null>(null);
-  const plan = buildStudyPlan({ categories, sheets, examDate, now });
+  const profile = useSyncExternalStore(
+    watchStudyProfile,
+    readStudyProfileRaw,
+    () => "",
+  );
+  const { dailyMinutes } = parseStudyProfile(profile);
+  const plan = buildStudyPlan({
+    categories,
+    sheets,
+    examDate,
+    now,
+    dailyMinutes,
+  });
   const count = todayCount(sheets, now);
   const today = plan.days[0];
+  const topics = today ? [today.category, ...(today.extra ?? [])] : [];
   const last = run !== null && run.index === run.items.length - 1;
   return (
     <section
@@ -78,7 +96,7 @@ export function PlanCard({ sheets, now }: { sheets: Sheet[]; now: number }) {
             return (
               <li key={day.date} data-today={i === 0} data-done={done}>
                 <b>{planDayLabel(day.date, now)}</b>
-                <span>{day.category}</span>
+                <span>{[day.category, ...(day.extra ?? [])].join(", ")}</span>
                 <small>
                   {done ? "daily goal done" : `${day.questions} questions`}
                 </small>
@@ -87,15 +105,18 @@ export function PlanCard({ sheets, now }: { sheets: Sheet[]; now: number }) {
           })}
         </ol>
       )}
-      {run === null && today && (
+      {run === null && topics.length > 0 && (
         <p className="desk-row">
-          <button
-            type="button"
-            className="desk-btn"
-            onClick={() => setRun(start(today.category))}
-          >
-            {`Practise ${today.category} now`}
-          </button>
+          {topics.map((topic) => (
+            <button
+              key={topic}
+              type="button"
+              className="desk-btn"
+              onClick={() => setRun(start(topic))}
+            >
+              {`Practise ${topic} now`}
+            </button>
+          ))}
         </p>
       )}
       {run && (

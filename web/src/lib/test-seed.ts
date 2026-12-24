@@ -70,6 +70,8 @@ export type SeedQuestion = {
   /** Absolute: an answer within this distance of correctNumber is right. */
   tolerance: number;
   explanation: unknown;
+  /** The last day the answer is still right (general awareness). */
+  validUntil?: string;
 };
 
 export type SeedTest = {
@@ -390,6 +392,9 @@ export function planSeed(
         correctNumber: piece.correctNumber,
         tolerance: piece.tolerance,
         explanation: piece.explanation,
+        ...(piece.validUntil === undefined
+          ? {}
+          : { validUntil: piece.validUntil }),
       })),
     });
   }
@@ -483,10 +488,41 @@ end $migration$;
     ? "pos, correct, correct_number, tolerance, explanation"
     : "pos, correct, explanation";
 
+  // Only a test with dated questions needs the column, so others run as before.
+  const dated = test.questions.filter((q) => q.validUntil !== undefined);
+  const expiryRows = dated
+    .map((q) => `  (${q.position}, ${literal(q.validUntil ?? "")})`)
+    .join(",\n");
+  const expiryGuard =
+    dated.length === 0
+      ? ""
+      : `
+do $expiry$
+begin
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'test_questions' and column_name = 'valid_until'
+  ) then
+    raise exception 'migration_missing: this test has dated questions, run supabase/migrations/20261224000000_question_expiry.sql first';
+  end if;
+end $expiry$;
+`;
+  const expiryUpdate =
+    dated.length === 0
+      ? ""
+      : `
+update public.test_questions q set valid_until = v.valid_until::date
+from public.tests t,
+  (values
+${expiryRows}
+  ) as v(pos, valid_until)
+where t.slug = ${slug} and q.test_id = t.id and q.position = v.pos;
+`;
+
   return `-- Seed for test ${test.slug}: ${test.questions.length} questions, ${test.published ? "published" : "NOT published"}.
 -- Made by npm run content:seed. Safe to run again until a student starts the test.
 begin;
-${migrationGuard}
+${migrationGuard}${expiryGuard}
 do $guard$
 begin
   if exists (
@@ -517,7 +553,7 @@ from public.tests t,
 ${questionRows}
   ) as v(${questionAliases})
 where t.slug = ${slug};
-
+${expiryUpdate}
 insert into public.answer_keys (${keyColumns})
 select ${keySelect}
 from public.tests t,

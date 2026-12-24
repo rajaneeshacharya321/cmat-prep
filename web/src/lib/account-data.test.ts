@@ -5,10 +5,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const rpc = vi.fn();
+const signOut = vi.fn();
 vi.mock("@/lib/supabase/server", () => ({
-  createServerAuthClient: async () => ({ rpc }),
+  createServerAuthClient: async () => ({ rpc, auth: { signOut } }),
 }));
 
+import * as closeRoute from "@/app/api/account/close/route";
 import * as deleteRoute from "@/app/api/account/delete/route";
 import * as exportRoute from "@/app/api/account/export/route";
 
@@ -41,6 +43,7 @@ const denied = { code: "42501", message: "permission denied for function" };
 
 beforeEach(() => {
   rpc.mockReset();
+  signOut.mockReset();
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://abcdefgh.supabase.co");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_xyz");
 });
@@ -150,5 +153,53 @@ describe("POST /api/account/delete", () => {
     const res = await deleteRoute.POST(post(confirmed, address));
     expect(res.status).toBe(429);
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/account/close", () => {
+  const words = JSON.stringify({ confirm: "close my account" });
+  const send = (body: string, address = ip(), headers = {}) =>
+    closeRoute.POST(
+      new Request("http://localhost/api/account/close", {
+        method: "POST",
+        headers: { "x-forwarded-for": address, ...headers },
+        body,
+      }),
+    );
+
+  it("closes the account, then signs this browser out", async () => {
+    rpc.mockResolvedValue({ data: { closed: true }, error: null });
+    const res = await send(words);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ closed: true });
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(rpc.mock.calls).toEqual([["delete_my_account"]]);
+    expect(signOut).toHaveBeenCalledWith({ scope: "local" });
+  });
+
+  it("still answers closed when the sign-out fails", async () => {
+    rpc.mockResolvedValue({ data: { closed: true }, error: null });
+    signOut.mockRejectedValue(new Error("gone"));
+    expect((await send(words)).status).toBe(200);
+  });
+
+  it("takes only its own words, not the data-delete ones", async () => {
+    for (const body of [confirmed, "{}", "nonsense"]) {
+      expect((await send(body)).status).toBe(400);
+    }
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("refuses another site, a signed-out caller and a failed call", async () => {
+    const other = await send(words, ip(), { "sec-fetch-site": "cross-site" });
+    expect(other.status).toBe(403);
+    rpc.mockResolvedValue({ data: null, error: denied });
+    expect((await send(words)).status).toBe(401);
+    rpc.mockResolvedValue({ data: null, error: { code: "PGRST202" } });
+    // The migration is not run yet: not_set_up (t229), and still signed in.
+    expect((await send(words)).status).toBe(503);
+    rpc.mockResolvedValue({ data: null, error: { message: "boom" } });
+    expect((await send(words)).status).toBe(502);
+    expect(signOut).not.toHaveBeenCalled();
   });
 });

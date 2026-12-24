@@ -14,6 +14,7 @@ const PAGES: { href: string; name: string; place: RailPlace }[] = [
   { href: "/dashboard", name: "Your desk", place: "desk" },
   { href: "/", name: "Home", place: "home" },
   { href: "/sample", name: "Sample test", place: "sample" },
+  { href: "/tests", name: "Tests", place: "tests" },
 ];
 
 // The top bar and the side rail of every page but the home page, which has its

@@ -23,6 +23,7 @@ const FAULTS: Record<string, number> = {
   not_found: 404,
   bad_input: 400,
   too_many_attempts: 429,
+  test_expired: 409,
 };
 
 // The database raises its own words (not_signed_in, not_found, bad_input). A

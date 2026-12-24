@@ -1,0 +1,99 @@
+/* Plain test screen (t202). Design comes later. */
+.xm {
+  margin: 0 auto;
+  width: 100%;
+  max-width: 48rem;
+  padding: 4rem 1.5rem;
+  overflow-wrap: anywhere;
+}
+.xm h1 {
+  font-size: 1.875rem;
+  font-weight: 600;
+}
+.xm p,
+.xm ul {
+  margin-top: 0.75rem;
+}
+.xm a {
+  text-decoration: underline;
+}
+.xm-card {
+  margin-top: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 1rem;
+}
+.xm button {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  border: 1px solid currentcolor;
+  border-radius: 0.5rem;
+  padding: 0 0.9rem;
+  cursor: pointer;
+}
+.xm button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.xm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.xm-clock {
+  font-variant-numeric: tabular-nums;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.xm fieldset {
+  margin-top: 1rem;
+  border: 0;
+  padding: 0;
+}
+.xm-stem {
+  white-space: pre-line;
+  font-weight: 500;
+}
+.xm-option {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-top: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+}
+.xm-number {
+  min-height: 2.75rem;
+  border: 1px solid currentcolor;
+  border-radius: 0.5rem;
+  padding: 0 0.75rem;
+  background: transparent;
+}
+.xm-palette button[data-answered="true"] {
+  background: var(--foreground);
+  color: var(--background);
+}
+.xm-palette button[data-flagged="true"] {
+  border-style: dashed;
+  border-width: 3px;
+}
+.xm-palette button[aria-current="step"] {
+  outline: 3px solid var(--foreground);
+  outline-offset: 2px;
+}
+
+/* the current number already has an outline: focus needs its own look (t220) */
+.xm-palette button:focus-visible {
+  outline: 4px dashed var(--foreground);
+  outline-offset: 4px;
+}
+/* forced colours drop the filled background of an answered number */
+@media (forced-colors: active) {
+  .xm-palette button[data-answered="true"] {
+    border: 5px double CanvasText;
+  }
+}

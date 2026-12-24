@@ -1,0 +1,137 @@
+// Offline shell (T-206, T-054). Plain script, no build step. It keeps the public
+// practice pages usable without a network. It never stores anything from /api,
+// /auth or another site, so no signed-in data is kept here: the pages it caches
+// are the same empty shells for every visitor, filled in by the browser.
+// Change VERSION to throw away everything an older worker stored.
+const VERSION = "v1";
+const PAGES = `cmat-pages-${VERSION}`;
+const FILES = `cmat-files-${VERSION}`;
+const OFFLINE = "/offline.html";
+// Only these pages are kept. A new page is left out until it is added here.
+const KEPT = ["/", "/dashboard", "/sample", "/sample/resume"];
+const SAVED_AT_INSTALL = ["/sample", "/sample/resume", "/dashboard"];
+const MAX_FILES = 150;
+
+const keepable = (response) =>
+  response.ok && response.type === "basic" && !response.redirected;
+
+// The scripts, styles and fonts that a page or style sheet names.
+function namedIn(text, from) {
+  const found = new Set(text.match(/\/_next\/static\/[^"'\\\s)<>]+/g) ?? []);
+  if (from.endsWith(".css")) {
+    for (const [, path] of text.matchAll(/url\(["']?([^"')]+)["']?\)/g)) {
+      const url = new URL(path, new URL(from, self.location.origin));
+      if (url.origin === self.location.origin) found.add(url.pathname);
+    }
+  }
+  return found;
+}
+
+async function saveFiles(text, from) {
+  const files = await caches.open(FILES);
+  await Promise.allSettled(
+    [...namedIn(text, from)].map(async (path) => {
+      if (await files.match(path)) return;
+      const response = await fetch(path);
+      if (!keepable(response)) return;
+      await files.put(path, response.clone());
+      if (path.endsWith(".css")) await saveFiles(await response.text(), path);
+    }),
+  );
+}
+
+async function savePage(path, response) {
+  const pages = await caches.open(PAGES);
+  await pages.put(path, response.clone());
+  await saveFiles(await response.text(), path);
+}
+
+// Over the limit, the oldest files go, but never one that a saved page needs:
+// a page saved before a new release still names the old files.
+async function trim(files) {
+  const keys = await files.keys();
+  if (keys.length <= MAX_FILES) return;
+  const pathOf = (key) =>
+    new URL(key.url ?? key, self.location.origin).pathname;
+  const pages = await caches.open(PAGES);
+  const needed = new Set();
+  for (const path of KEPT) {
+    const saved = await pages.match(path, { ignoreVary: true });
+    if (saved) for (const n of namedIn(await saved.text(), path)) needed.add(n);
+  }
+  for (const path of [...needed].filter((n) => n.endsWith(".css"))) {
+    const sheet = await files.match(path, { ignoreVary: true });
+    if (sheet) for (const n of namedIn(await sheet.text(), path)) needed.add(n);
+  }
+  const spare = keys.filter((key) => !needed.has(pathOf(key)));
+  for (const key of spare.slice(0, keys.length - MAX_FILES))
+    await files.delete(key);
+}
+
+async function install() {
+  const pages = await caches.open(PAGES);
+  await pages.add(OFFLINE);
+  await Promise.allSettled(
+    SAVED_AT_INSTALL.map(async (path) => {
+      const response = await fetch(path);
+      if (keepable(response)) await savePage(path, response);
+    }),
+  );
+  await self.skipWaiting();
+}
+
+async function activate() {
+  const names = await caches.keys();
+  await Promise.all(
+    names
+      .filter((n) => n.startsWith("cmat-") && n !== PAGES && n !== FILES)
+      .map((n) => caches.delete(n)),
+  );
+  await self.clients.claim();
+}
+
+// The network first, so a new release shows at once; the copy only without it.
+async function page(event, path) {
+  try {
+    const response = await fetch(event.request);
+    if (KEPT.includes(path) && keepable(response))
+      event.waitUntil(savePage(path, response.clone()));
+    return response;
+  } catch {
+    const pages = await caches.open(PAGES);
+    const saved = KEPT.includes(path)
+      ? await pages.match(path, { ignoreVary: true })
+      : undefined;
+    return saved ?? (await pages.match(OFFLINE)) ?? Response.error();
+  }
+}
+
+// Built files have their content in their name, so a saved copy is never stale.
+async function file(event) {
+  const files = await caches.open(FILES);
+  const saved = await files.match(event.request, { ignoreVary: true });
+  if (saved) return saved;
+  const response = await fetch(event.request);
+  if (keepable(response)) {
+    const copy = response.clone();
+    event.waitUntil(
+      (async () => {
+        await files.put(event.request, copy);
+        await trim(files);
+      })(),
+    );
+  }
+  return response;
+}
+
+self.addEventListener("install", (event) => event.waitUntil(install()));
+self.addEventListener("activate", (event) => event.waitUntil(activate()));
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
+  if (/^\/(api|auth)(\/|$)/.test(url.pathname)) return;
+  if (request.mode === "navigate") event.respondWith(page(event, url.pathname));
+  else if (url.pathname.startsWith("/_next/static/"))
+    event.respondWith(file(event));
+});

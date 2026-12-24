@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Sheet } from "./desk";
-import { categoryTrends, weekShares } from "./progress-trend";
+import { categoryTrends, trendWords, weekShares } from "./progress-trend";
 
 function sheet(
   at: number,
@@ -72,5 +72,25 @@ describe("weekShares", () => {
 
   it("leaves out a broken sheet", () => {
     expect(weekShares([sheet(now, 12)], now, 1)[0]?.total).toBe(0);
+  });
+});
+
+describe("trendWords", () => {
+  it("says nothing without enough data", () => {
+    expect(trendWords(undefined)).toBeNull();
+    expect(trendWords({ category: "Logic", direction: "thin" })).toBeNull();
+  });
+
+  it("puts the direction in words", () => {
+    const at = { category: "Logic" };
+    expect(trendWords({ ...at, direction: "up", change: 20 })).toBe(
+      "up 20 points",
+    );
+    expect(trendWords({ ...at, direction: "down", change: -15 })).toBe(
+      "down 15 points",
+    );
+    expect(trendWords({ ...at, direction: "flat", change: 3 })).toBe(
+      "about the same as before",
+    );
   });
 });

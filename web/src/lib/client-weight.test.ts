@@ -49,5 +49,6 @@ describe("what client components pull into the browser", () => {
       }
     }
     expect(offenders).toEqual([]);
-  });
+    // Reads most of src: on a busy PC it has passed the default 5 s.
+  }, 30_000);
 });

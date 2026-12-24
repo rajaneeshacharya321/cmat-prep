@@ -36,6 +36,8 @@ const TABLES: Record<string, string> = {
   bookmarks: "created_at",
   consents: "at",
   question_reports: "note",
+  editors: "added_at",
+  exam_settings: "sources",
 };
 // Tables no browser role may touch at all; students go through the functions.
 const SERVER_ONLY = [
@@ -47,6 +49,8 @@ const SERVER_ONLY = [
   "bookmarks",
   "consents",
   "question_reports",
+  "editors",
+  "exam_settings",
 ];
 // The four functions a signed-in student may run, and the two that are internal.
 const STUDENT_FUNCTIONS = [
@@ -57,14 +61,26 @@ const STUDENT_FUNCTIONS = [
   "list_my_attempts",
   "export_my_data",
   "delete_my_data",
+  "delete_my_account",
   "attempt_section_scores",
   "my_activity",
   "list_published_tests",
   "set_bookmark",
   "list_my_bookmarks",
+  "list_my_mistakes",
+  "list_my_saved_questions",
+  "my_section_progress",
   "record_consent",
   "my_consents",
   "report_question",
+  // any signed-in person may call these; each refuses a non-editor
+  "editor_list_tests",
+  "editor_get_test",
+  "editor_save_test",
+  "editor_set_published",
+  "editor_list_reports",
+  "editor_handle_report",
+  "get_exam_settings",
 ];
 const INTERNAL_FUNCTIONS = [
   "attempt_finish",
@@ -74,10 +90,24 @@ const INTERNAL_FUNCTIONS = [
   // server only (service role), see docs/BACKEND-REPORTS.md
   "list_question_reports",
   "handle_question_report",
+  "editor_require",
 ];
 // Trigger functions: nobody calls them, the table's trigger does (box 14).
-const TRIGGER_FUNCTIONS = ["sheets_cap", "consents_no_update", "attempts_cap"];
+const TRIGGER_FUNCTIONS = [
+  "sheets_cap",
+  "consents_no_update",
+  "attempts_cap",
+  "attempts_not_expired",
+];
 const CALLS: Record<string, string> = {
+  get_exam_settings: `public.get_exam_settings()`,
+  editor_list_tests: `public.editor_list_tests()`,
+  editor_get_test: `public.editor_get_test('mock-1')`,
+  editor_save_test: `public.editor_save_test('{}'::jsonb)`,
+  editor_set_published: `public.editor_set_published('mock-1', true)`,
+  editor_list_reports: `public.editor_list_reports()`,
+  editor_handle_report: `public.editor_handle_report('${NOBODY_ATTEMPT}', 'seen')`,
+  editor_require: `public.editor_require()`,
   start_attempt: `public.start_attempt('mock-1')`,
   get_attempt: `public.get_attempt('${NOBODY_ATTEMPT}')`,
   save_answers: `public.save_answers('${NOBODY_ATTEMPT}', '[]'::jsonb)`,
@@ -85,11 +115,15 @@ const CALLS: Record<string, string> = {
   list_my_attempts: `public.list_my_attempts()`,
   export_my_data: `public.export_my_data()`,
   delete_my_data: `public.delete_my_data()`,
+  delete_my_account: `public.delete_my_account()`,
   attempt_section_scores: `public.attempt_section_scores('${NOBODY_ATTEMPT}')`,
   my_activity: `public.my_activity()`,
   list_published_tests: `public.list_published_tests()`,
   set_bookmark: `public.set_bookmark('q-0', true)`,
   list_my_bookmarks: `public.list_my_bookmarks()`,
+  list_my_mistakes: `public.list_my_mistakes()`,
+  list_my_saved_questions: `public.list_my_saved_questions(array['q'])`,
+  my_section_progress: `public.my_section_progress()`,
   record_consent: `public.record_consent('terms', 'v1', true)`,
   my_consents: `public.my_consents()`,
   report_question: `public.report_question('q-0', 'typo')`,

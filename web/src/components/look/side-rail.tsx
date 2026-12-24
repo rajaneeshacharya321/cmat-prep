@@ -10,13 +10,15 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
+import { AccountRailItem } from "@/components/entry/account-rail-item";
+
 import "./side-rail.css";
 import "./top-bar.css";
 
-export type RailPlace = "home" | "sample" | "desk" | "sign-in" | "guide";
+export type RailPlace =
+  "home" | "sample" | "desk" | "sign-in" | "guide" | "tests";
 
 const later: { name: string; Icon: LucideIcon }[] = [
-  { name: "Mock tests", Icon: ClipboardList },
   { name: "Practice", Icon: Pencil },
   { name: "Lessons", Icon: BookOpen },
 ];
@@ -77,6 +79,11 @@ export function SideRail({
         <Timer aria-hidden="true" />
         Sample test
       </Link>
+      <Link className="rail-item" href="/tests" aria-current={here("tests")}>
+        <ClipboardList aria-hidden="true" />
+        Tests
+      </Link>
+      <AccountRailItem />
       <hr className="rail-rule" />
       {later.map(({ name, Icon }) => {
         const body = (

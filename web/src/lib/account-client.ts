@@ -2,12 +2,13 @@
 // over app/api/account. No UI here. fetch and storage are passed in, so both are
 // tested with fakes.
 
-import { DELETE_CONFIRMATION } from "./account-words";
+import { CLOSE_CONFIRMATION, DELETE_CONFIRMATION } from "./account-words";
 import { ATTEMPT_KEY } from "./attempt";
 import type { FetchLike } from "./attempt-client";
 import { OWNER_KEY } from "./browser-owner";
 import { SHEETS_KEY } from "./desk";
 import { EXAM_DATE_AT_KEY, EXAM_DATE_KEY } from "./exam-date";
+import { STUDY_PROFILE_KEY } from "./study-profile";
 import { MISTAKES_KEY } from "./mistake-notebook";
 
 // What the server's delete cannot reach. Left alone on purpose: settings, and
@@ -18,6 +19,7 @@ export const LOCAL_DATA_KEYS = [
   EXAM_DATE_KEY,
   EXAM_DATE_AT_KEY,
   MISTAKES_KEY,
+  STUDY_PROFILE_KEY,
   OWNER_KEY,
 ];
 
@@ -65,6 +67,26 @@ export async function deleteMyAccountData(
     body: JSON.stringify({ confirm: DELETE_CONFIRMATION }),
   });
   if (!res.ok) return res;
+  clearLocalData(storage);
+  return { ok: true, value: null };
+}
+
+// Closes the account itself (T-219); the server also ends the session.
+export async function closeAccount(
+  doFetch: FetchLike = fetch,
+  storage: () => Pick<Storage, "removeItem"> = () => window.localStorage,
+): Promise<AccountResult<null>> {
+  const res = await call(doFetch, "/api/account/close", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ confirm: CLOSE_CONFIRMATION }),
+  });
+  if (!res.ok) return res;
+  clearLocalData(storage);
+  return { ok: true, value: null };
+}
+
+function clearLocalData(storage: () => Pick<Storage, "removeItem">): void {
   for (const key of LOCAL_DATA_KEYS) {
     try {
       storage().removeItem(key);
@@ -72,5 +94,4 @@ export async function deleteMyAccountData(
       // Storage is blocked: there is nothing kept here to clear.
     }
   }
-  return { ok: true, value: null };
 }

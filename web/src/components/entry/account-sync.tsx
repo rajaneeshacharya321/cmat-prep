@@ -4,7 +4,8 @@ import { useEffect } from "react";
 
 import { watchSheets } from "@/lib/desk";
 import { watchExamDate } from "@/lib/exam-date";
-import { syncProfile } from "@/lib/profile-sync-client";
+import { syncProfile, syncStudyProfile } from "@/lib/profile-sync-client";
+import { watchStudyProfile } from "@/lib/study-profile";
 import { syncSheets } from "@/lib/sheet-sync-client";
 import { authConfig } from "@/lib/supabase/config";
 import { loadBrowserAuthClient, whenSession } from "@/lib/supabase/session";
@@ -42,6 +43,7 @@ export function AccountSync() {
             // Signed in as someone else meanwhile: the next round starts over,
             // and clears this browser for them before anything is sent.
             if (userId === id) await syncProfile(supabase, id);
+            if (userId === id) await syncStudyProfile(supabase, id);
           } while (again && !stopped && userId);
         } finally {
           running = false;
@@ -56,12 +58,14 @@ export function AccountSync() {
       });
       const stopSheets = watchSheets(onChange);
       const stopExamDate = watchExamDate(onChange);
+      const stopStudy = watchStudyProfile(onChange);
       window.addEventListener("online", onChange);
 
       cleanup = () => {
         data.subscription.unsubscribe();
         stopSheets();
         stopExamDate();
+        stopStudy();
         window.removeEventListener("online", onChange);
       };
     };

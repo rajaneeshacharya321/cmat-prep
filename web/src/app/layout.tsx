@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Caveat, Space_Mono } from "next/font/google";
 import { AccountSync } from "@/components/entry/account-sync";
+import { ServiceWorker } from "@/components/entry/service-worker";
 import { brand } from "@/lib/brand";
 import { createPageMetadata, siteUrl } from "@/lib/seo";
 import "./globals.css";
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <AccountSync />
+        <ServiceWorker />
         {children}
       </body>
     </html>

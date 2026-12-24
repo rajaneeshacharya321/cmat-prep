@@ -305,8 +305,9 @@
   }
 }
 
-/* 320 px (WCAG reflow): the test tools may take a second line */
-@media (max-width: 340px) {
+/* 320 px, or 200% text on a phone (WCAG reflow): the test tools may take a
+   second line. In em so that it follows the text size. */
+@media (max-width: 30em) {
   .tb[data-mode="test"] .tb-tools {
     flex-wrap: wrap;
   }

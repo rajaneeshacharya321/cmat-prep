@@ -12,6 +12,8 @@ export type PlanDay = {
   /** YYYY-MM-DD, local time. */
   date: string;
   category: string;
+  /** Further topics when the student has more than half an hour a day. */
+  extra?: string[];
   questions: number;
 };
 
@@ -79,11 +81,19 @@ export function planLine(daysLeft: number | null): string {
   return `${daysLeft} ${daysLeft === 1 ? "day" : "days"} to your exam. Untried, then weakest categories first.`;
 }
 
+// Topics of ten questions that fit a day: one up to half an hour (or when the
+// student has not said), then one more for each further half hour, up to four.
+export function topicsPerDay(minutes: number | null): number {
+  if (minutes === null) return 1;
+  return Math.min(4, Math.max(1, Math.ceil(minutes / 30)));
+}
+
 export function buildStudyPlan(input: {
   categories: readonly string[];
   sheets: readonly Sheet[];
   examDate: string | null;
   now: number;
+  dailyMinutes?: number | null;
 }): StudyPlan {
   const { categories, sheets, examDate, now } = input;
   const exam = dayOf(examDate);
@@ -100,13 +110,28 @@ export function buildStudyPlan(input: {
   const order = orderByNeed(categories, counted);
   if (order.length === 0) return { daysLeft, days: [] };
 
+  const topics = Math.min(
+    topicsPerDay(input.dailyMinutes ?? null),
+    order.length,
+  );
   const today = new Date(now);
-  const days = Array.from({ length }, (_, index) => ({
-    date: isoDay(
-      new Date(today.getFullYear(), today.getMonth(), today.getDate() + index),
-    ),
-    category: order[index % order.length],
-    questions: DAILY_GOAL,
-  }));
+  const days = Array.from({ length }, (_, index) => {
+    const [category, ...extra] = Array.from(
+      { length: topics },
+      (_, k) => order[(index * topics + k) % order.length],
+    );
+    return {
+      date: isoDay(
+        new Date(
+          today.getFullYear(),
+          today.getMonth(),
+          today.getDate() + index,
+        ),
+      ),
+      category,
+      ...(extra.length > 0 && { extra }),
+      questions: DAILY_GOAL * topics,
+    };
+  });
   return { daysLeft, days };
 }

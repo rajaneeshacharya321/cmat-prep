@@ -15,6 +15,7 @@ import {
   savePayload,
   secondsLeft,
   withPending,
+  type AnswerChange,
   type AttemptQuestion,
   type AttemptView,
   type Pending,
@@ -31,11 +32,13 @@ export type FetchLike = (
 
 export type AttemptErrorCode =
   | "accounts_off"
+  | "not_set_up"
   | "not_signed_in"
   | "not_found"
   | "bad_input"
   | "rate_limited"
   | "too_large"
+  | "test_expired"
   | "server_error"
   | "network";
 
@@ -58,11 +61,13 @@ export class AttemptError extends Error {
 
 const CODES: readonly AttemptErrorCode[] = [
   "accounts_off",
+  "not_set_up",
   "not_signed_in",
   "not_found",
   "bad_input",
   "rate_limited",
   "too_large",
+  "test_expired",
   "server_error",
 ];
 
@@ -170,6 +175,26 @@ export function createAttemptClient(options: AttemptClientOptions = {}) {
 
     get unsaved() {
       return pending.size;
+    },
+
+    // What still has to be sent, for keeping in the browser.
+    get changes(): AnswerChange[] {
+      return savePayload(pending);
+    },
+
+    // Puts back changes kept from before a reload: only those newer than what
+    // the server holds, for a question of this attempt while it is open.
+    restore(changes: readonly AnswerChange[]) {
+      const current = need();
+      if (current.status !== "in_progress") return;
+      for (const change of changes) {
+        const held = current.questions.find(
+          (q) => q.position === change.position,
+        );
+        if (held && change.seq > held.seq) {
+          pending = queueChange(pending, change);
+        }
+      }
     },
 
     secondsLeft(): number {

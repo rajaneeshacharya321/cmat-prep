@@ -9,7 +9,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import { DELETE_CONFIRMATION } from "./account-words";
+import { CLOSE_CONFIRMATION, DELETE_CONFIRMATION } from "./account-words";
 import type { ApiResult } from "./attempts-api";
 import { createLimiter } from "./rate-limit";
 
@@ -94,6 +94,33 @@ export async function deleteMyData(
     ? { status: 200, body: parsed.data }
     : reply(502, "server_error");
 }
+
+// Removes the data and then the sign-in itself (T-219). Once the database says
+// so, the session cookies are cleared here: the account they name is gone. A
+// failed sign-out does not undo the close, so it is not reported.
+export async function closeMyAccount(
+  supabase: SupabaseClient,
+  body: unknown,
+): Promise<ApiResult> {
+  const confirm = (body as { confirm?: unknown } | null)?.confirm;
+  if (confirm !== CLOSE_CONFIRMATION) return reply(400, "bad_input");
+  const { data, error } = await supabase.rpc("delete_my_account");
+  if (error) return fault(error);
+  if ((data as { closed?: unknown } | null)?.closed !== true) {
+    return reply(502, "server_error");
+  }
+  try {
+    await supabase.auth.signOut({ scope: "local" });
+  } catch {
+    // The account is closed either way.
+  }
+  return { status: 200, body: { closed: true } };
+}
+
+export const closeGuard = {
+  limiter: createLimiter(3, 60_000),
+  maxBytes: 1024,
+};
 
 // In memory and best effort, like the other limits. An export reads every row
 // of one student, so 5 a minute per address is far above a real download; a

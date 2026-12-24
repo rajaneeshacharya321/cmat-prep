@@ -4,8 +4,16 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { deleteMyAccountData, downloadMyData } from "@/lib/account-client";
-import { DELETE_CONFIRMATION, EXPORT_FILENAME } from "@/lib/account-words";
+import {
+  closeAccount,
+  deleteMyAccountData,
+  downloadMyData,
+} from "@/lib/account-client";
+import {
+  CLOSE_CONFIRMATION,
+  DELETE_CONFIRMATION,
+  EXPORT_FILENAME,
+} from "@/lib/account-words";
 import { useSignedIn } from "@/lib/supabase/use-signed-in";
 
 const PROBLEMS: Record<string, string> = {
@@ -31,6 +39,7 @@ function save(text: string) {
 export function YourData({ accounts }: { accounts: boolean }) {
   const signedIn = useSignedIn();
   const [typed, setTyped] = useState("");
+  const [closing, setClosing] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -70,6 +79,17 @@ export function YourData({ accounts }: { accounts: boolean }) {
     setBusy(false);
   };
 
+  const close = async () => {
+    setBusy(true);
+    setMessage("");
+    const result = await closeAccount();
+    // A full load, so nothing on this page still believes it is signed in.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    if (result.ok) return window.location.assign("/");
+    setMessage(problem(result.error));
+    setBusy(false);
+  };
+
   return (
     <>
       <section className="mt-8">
@@ -86,7 +106,8 @@ export function YourData({ accounts }: { accounts: boolean }) {
         <h2 className="text-lg font-semibold">Delete</h2>
         <p className="mt-2 text-muted-foreground">
           Removes your saved study data from your account and this browser. It
-          cannot be undone. Your sign-in itself stays.
+          cannot be undone. Your sign-in itself stays; to remove that too, close
+          your account below.
         </p>
         <label className="mt-4 block text-sm">
           Type “{DELETE_CONFIRMATION}” to confirm
@@ -104,6 +125,31 @@ export function YourData({ accounts }: { accounts: boolean }) {
           onClick={remove}
         >
           Delete my data
+        </Button>
+      </section>
+      <section className="mt-10">
+        <h2 className="text-lg font-semibold">Close your account</h2>
+        <p className="mt-2 text-muted-foreground">
+          Removes your study data and your sign-in, including your email
+          address. It cannot be undone. Download your data first if you want a
+          copy.
+        </p>
+        <label className="mt-4 block text-sm">
+          Type “{CLOSE_CONFIRMATION}” to confirm
+          <input
+            className="mt-1 block w-full rounded-md border bg-background px-3 py-2"
+            value={closing}
+            onChange={(event) => setClosing(event.target.value)}
+            autoComplete="off"
+          />
+        </label>
+        <Button
+          className="mt-3"
+          variant="destructive"
+          disabled={busy || closing.trim() !== CLOSE_CONFIRMATION}
+          onClick={close}
+        >
+          Close my account
         </Button>
       </section>
       <p className="mt-6" role="status">

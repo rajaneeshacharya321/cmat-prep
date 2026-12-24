@@ -353,6 +353,13 @@ function TestScreen({ attempt }: { attempt: Attempt | null }) {
                 );
               })}
             </ol>
+            {result.score < result.total && (
+              <p>
+                The questions you missed or left blank go to the{" "}
+                <Link href="/dashboard">mistake notebook on your desk</Link>,
+                which asks them again from tomorrow.
+              </p>
+            )}
             <button type="button" className="ex-again" onClick={restart}>
               Try again
             </button>{" "}

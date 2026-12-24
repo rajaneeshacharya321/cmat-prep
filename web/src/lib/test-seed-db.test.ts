@@ -195,3 +195,44 @@ describe("content:seed SQL in a real database", () => {
     ).rejects.toThrow(/not_found/);
   });
 });
+
+// T-215: a test holding an expired question cannot be started.
+describe("expired questions", () => {
+  const dated = (valid_until: string, slug: string) => {
+    const plan = planSeed(
+      [
+        file(`tests/${slug}.json`, {
+          slug,
+          title: slug,
+          duration_minutes: 10,
+          marks_per_correct: 1,
+          published: true,
+          questions: ["QA-9001"],
+        }),
+      ],
+      [file("bank/a.json", { ...goodChoice(), valid_until })],
+      { today: "2000-01-01", devPublish: true },
+    );
+    if (!plan.ok) throw new Error(JSON.stringify(plan.problems));
+    return plan.tests.map(seedSql).join("\n");
+  };
+  const start = (slug: string) =>
+    asAlice("select public.start_attempt($1) as out", [slug]);
+
+  it("starts a test before the date and refuses it after", async () => {
+    await db.exec(dated("2999-12-31", "fresh"));
+    await db.exec(dated("2001-01-01", "stale"));
+    await expect(start("fresh")).resolves.toBeTruthy();
+    await expect(start("stale")).rejects.toThrow("test_expired");
+  });
+
+  it("lets an open attempt carry on after its test expires", async () => {
+    await db.exec(dated("2999-12-31", "turning"));
+    await start("turning");
+    await db.exec(
+      `update public.test_questions set valid_until = '2001-01-01'
+       where test_id = (select id from public.tests where slug = 'turning')`,
+    );
+    await expect(start("turning")).resolves.toBeTruthy();
+  });
+});

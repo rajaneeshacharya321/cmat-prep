@@ -8,7 +8,8 @@ export function SignInNotice() {
   if (!failed) return null;
   return (
     <p className="entry-status" role="alert">
-      That sign-in did not finish. Please try again.
+      That sign-in did not finish. An email link only works in the browser that
+      asked for it, and only once. Please try again here.
     </p>
   );
 }

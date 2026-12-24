@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import type { ApiResult } from "@/lib/attempts-api";
+import { watchMissingFunctions } from "@/lib/missing-function";
 import { createLimiter, type Limiter } from "@/lib/rate-limit";
 import { isCrossSite, readCapped } from "@/lib/request-guard";
 import { logServerError, requestIdFrom } from "@/lib/server-log";
@@ -26,7 +27,16 @@ export async function withStudent(
   }
   try {
     const supabase = await createServerAuthClient(config);
+    const missing = watchMissingFunctions(supabase);
     const { status, body } = await work(supabase);
+    // Only a failed answer is renamed: a route that can do without the function
+    // (exam settings fall back to the built-in numbers) still succeeds.
+    if (status >= 500 && missing()) {
+      return NextResponse.json(
+        { error: "not_set_up" },
+        { status: 503, headers },
+      );
+    }
     return NextResponse.json(body, { status, headers });
   } catch (error) {
     logServerError("withStudent", error, {

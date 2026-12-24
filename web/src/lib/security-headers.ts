@@ -12,6 +12,11 @@ export const securityHeaders: Header[] = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   // Nobody may frame the site: clickjacking. Both forms, for old browsers.
   { key: "X-Frame-Options", value: "DENY" },
+  // Once reached over https, the browser asks by https for two years, so the
+  // session cannot be caught on a later plain request. Browsers ignore this
+  // header over http (local testing). Subdomains are left out: the domain is
+  // not chosen yet, and others on it may not have https.
+  { key: "Strict-Transport-Security", value: "max-age=63072000" },
   // No plugins, and injected markup cannot move where relative links point.
   {
     key: "Content-Security-Policy",

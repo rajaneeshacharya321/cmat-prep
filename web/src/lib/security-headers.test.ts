@@ -24,6 +24,7 @@ describe("securityHeaders", () => {
   });
 
   it("has each header once", () => {
+    expect(value("Strict-Transport-Security")).toBe("max-age=63072000");
     const keys = securityHeaders.map((h) => h.key);
     expect(new Set(keys).size).toBe(keys.length);
   });

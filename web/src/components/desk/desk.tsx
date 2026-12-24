@@ -21,6 +21,7 @@ import {
   weakSpots,
   weekDays,
 } from "@/lib/desk";
+import { categoryTrends, trendWords } from "@/lib/progress-trend";
 import {
   readPlay,
   reducedMotion,
@@ -33,6 +34,7 @@ import { Scribble } from "../look/scribble";
 import { DateNote } from "./date-note";
 import { NotebookCard } from "./notebook-card";
 import { PlanCard } from "./plan-card";
+import { ProfilePrompt } from "./profile-prompt";
 import "./desk.css";
 
 const never = () => () => {};
@@ -131,6 +133,7 @@ function SheetsCard({ sheets, now }: { sheets: Sheet[]; now: number }) {
           ? "Kept with your account as well as in this browser."
           : "Saved in this browser only, so clearing its data removes them."}
       </p>
+      {signedIn && <ProfilePrompt />}
       {sheets.length === 0 && (
         <p>No sheets yet. Submit the sample test and it lands here.</p>
       )}
@@ -222,6 +225,7 @@ function WeekCard({ sheets, now }: { sheets: Sheet[]; now: number }) {
 
 function WeakCard({ sheets }: { sheets: Sheet[] }) {
   const spots = weakSpots(sheets);
+  const trends = categoryTrends(sheets);
   return (
     <section
       className="desk-card"
@@ -244,7 +248,16 @@ function WeakCard({ sheets }: { sheets: Sheet[] }) {
             return (
               <div className="weak" key={spot.category}>
                 <span>{spot.category}</span>
-                <small>{`${spot.right} of ${spot.total} right`}</small>
+                <small>
+                  {[
+                    `${spot.right} of ${spot.total} right`,
+                    trendWords(
+                      trends.find((trend) => trend.category === spot.category),
+                    ),
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                </small>
                 <div className="bubs" aria-hidden="true">
                   {Array.from({ length: SPOT_BUBBLES }, (_, k) => (
                     <Bubble

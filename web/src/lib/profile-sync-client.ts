@@ -10,6 +10,47 @@ import {
   readExamDateAt,
 } from "./exam-date";
 import { resolveExamDate, type ExamDateState } from "./profile-sync";
+import {
+  asMinutes,
+  asProgram,
+  asStamp,
+  parseStudyProfile,
+  readStudyProfileRaw,
+  saveStudyProfile,
+} from "./study-profile";
+
+// The study profile, newer change wins. Its own request: a database without the
+// study_profile migration fails here and the exam date still syncs.
+export async function syncStudyProfile(
+  supabase: SupabaseClient,
+  userId: string,
+): Promise<void> {
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("program, daily_minutes, study_at")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) return;
+  const local = parseStudyProfile(readStudyProfileRaw());
+  const at = data ? asStamp(Number(data.study_at)) : 0;
+  if (data && at > local.at) {
+    saveStudyProfile({
+      program: asProgram(data.program),
+      dailyMinutes: asMinutes(data.daily_minutes),
+      at,
+    });
+  } else if (local.at > at) {
+    await supabase.from("profiles").upsert(
+      {
+        user_id: userId,
+        program: local.program,
+        daily_minutes: local.dailyMinutes,
+        study_at: local.at,
+      },
+      { onConflict: "user_id" },
+    );
+  }
+}
 
 // A failure leaves this browser's date as it was; the next sync tries again.
 export async function syncProfile(

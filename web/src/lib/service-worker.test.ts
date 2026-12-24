@@ -1,0 +1,161 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
+import { describe, expect, it, vi } from "vitest";
+
+const source = readFileSync(
+  fileURLToPath(new URL("../../public/sw.js", import.meta.url)),
+  "utf8",
+);
+const origin = "https://site.test";
+
+type Fetched = { ok: boolean; type: string; redirected: boolean; body: string };
+const reply = (body: string): Fetched & Record<string, unknown> => ({
+  ok: true,
+  type: "basic",
+  redirected: false,
+  body,
+  clone: () => reply(body),
+  text: async () => body,
+});
+
+function worker() {
+  const stores = new Map<string, Map<string, unknown>>();
+  const path = (key: string | { url: string }) =>
+    new URL(typeof key === "string" ? key : key.url, origin).pathname;
+  const caches = {
+    open: async (name: string) => {
+      const store = stores.get(name) ?? new Map<string, unknown>();
+      stores.set(name, store);
+      return {
+        match: async (k: string) => store.get(path(k)),
+        put: async (k: string, v: unknown) => void store.set(path(k), v),
+        add: async (k: string) => void store.set(path(k), reply("offline")),
+        keys: async () => [...store.keys()],
+        delete: async (k: string) => store.delete(k),
+      };
+    },
+    keys: async () => [...stores.keys()],
+    delete: async (name: string) => stores.delete(name),
+  };
+  const listeners: Record<string, (event: unknown) => void> = {};
+  const fetch = vi.fn(async (input: string | { url: string }) =>
+    reply(
+      path(input) === "/sample"
+        ? '<script src="/_next/static/a.js"></script><link href="/_next/static/css/b.css">'
+        : path(input).endsWith(".css")
+          ? "src: url(../media/f.woff2)"
+          : `page ${path(input)}`,
+    ),
+  );
+  runInNewContext(source, {
+    caches,
+    fetch,
+    URL,
+    Response: { error: () => "error" },
+    self: {
+      location: { origin },
+      skipWaiting: async () => {},
+      clients: { claim: async () => {} },
+      addEventListener: (type: string, f: (event: unknown) => void) => {
+        listeners[type] = f;
+      },
+    },
+  });
+  const lifecycle = async (type: string) => {
+    let done: Promise<unknown> = Promise.resolve();
+    listeners[type]({ waitUntil: (p: Promise<unknown>) => (done = p) });
+    await done;
+  };
+  const request = async (url: string, mode = "navigate", method = "GET") => {
+    let answer: Promise<Fetched | string> | undefined;
+    const waits: Promise<unknown>[] = [];
+    listeners.fetch({
+      request: { url: new URL(url, origin).href, mode, method },
+      respondWith: (p: Promise<Fetched>) => (answer = p),
+      waitUntil: (p: Promise<unknown>) => waits.push(p),
+    });
+    const result = await answer;
+    await Promise.all(waits);
+    return result;
+  };
+  const saved = () => [...stores.values()].flatMap((s) => [...s.keys()]);
+  return { fetch, stores, lifecycle, request, saved };
+}
+
+describe("service worker", () => {
+  it("saves the sample page with its scripts, styles and fonts", async () => {
+    const w = worker();
+    await w.lifecycle("install");
+    expect(w.saved()).toEqual(
+      expect.arrayContaining([
+        "/offline.html",
+        "/sample",
+        "/dashboard",
+        "/_next/static/a.js",
+        "/_next/static/css/b.css",
+        "/_next/static/media/f.woff2",
+      ]),
+    );
+  });
+
+  it("never answers or keeps the API, sign-in, writes or other sites", async () => {
+    const w = worker();
+    for (const [url, mode, method] of [
+      ["/api/v1/history", "cors", "GET"],
+      ["/auth/callback?code=x", "navigate", "GET"],
+      ["/sample", "navigate", "POST"],
+      ["https://other.test/_next/static/a.js", "no-cors", "GET"],
+      ["/account", "cors", "GET"],
+    ])
+      expect(await w.request(url, mode, method)).toBeUndefined();
+    expect(w.saved()).toEqual([]);
+  });
+
+  it("does not keep pages outside its list", async () => {
+    const w = worker();
+    await w.request("/account");
+    await w.request("/history");
+    expect(w.saved()).toEqual([]);
+  });
+
+  it("serves the saved page, or the offline page, without a network", async () => {
+    const w = worker();
+    await w.lifecycle("install");
+    w.fetch.mockRejectedValue(new Error("offline"));
+    const sample = (await w.request("/sample?topic=x")) as Fetched;
+    expect(sample.body).toContain("/_next/static/a.js");
+    expect(((await w.request("/history")) as Fetched).body).toBe("offline");
+  });
+
+  it("keeps the files of saved pages when it trims old ones", async () => {
+    const w = worker();
+    await w.lifecycle("install");
+    for (let i = 0; i < 160; i++)
+      await w.request(`/_next/static/${i}.js`, "no-cors");
+    const saved = w.saved();
+    expect(saved).toEqual(
+      expect.arrayContaining([
+        "/_next/static/a.js",
+        "/_next/static/css/b.css",
+        "/_next/static/media/f.woff2",
+        "/_next/static/159.js",
+      ]),
+    );
+    expect(saved).not.toContain("/_next/static/0.js");
+    expect(saved.filter((p) => p.startsWith("/_next/"))).toHaveLength(150);
+  });
+
+  it("asks the network first and drops caches of older versions", async () => {
+    const w = worker();
+    await w.lifecycle("install");
+    const before = w.fetch.mock.calls.length;
+    await w.request("/dashboard");
+    expect(w.fetch.mock.calls.length).toBeGreaterThan(before);
+    w.stores.set("cmat-pages-v0", new Map());
+    w.stores.set("someone-else", new Map());
+    await w.lifecycle("activate");
+    expect([...w.stores.keys()]).not.toContain("cmat-pages-v0");
+    expect([...w.stores.keys()]).toContain("someone-else");
+  });
+});

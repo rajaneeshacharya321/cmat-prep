@@ -34,6 +34,8 @@ const questionSchema = z
     number: numeric.nullable().optional(),
     flagged: z.boolean(),
     seq: z.number().int().min(0),
+    // Only present once the attempt is over (20261224000300).
+    questionId: z.string().optional(),
     // Only present once the attempt is over. A numeric question has a null
     // `correct`, a four-option one has a null `correctNumber`.
     correct: choice.nullable().optional(),

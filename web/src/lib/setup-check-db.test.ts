@@ -13,7 +13,9 @@ const migrations = readdirSync(join(root, "migrations"))
   .filter((name) => name.endsWith(".sql"))
   .sort();
 const check = readFileSync(join(root, "checks", "setup-check.sql"), "utf8");
-// It changes default rights only, which leave nothing to look for.
+// It changes default rights only, and PGlite does not record them in
+// pg_default_acl, so its row cannot turn true here (checked on the real
+// database, docs/T-556.md).
 const UNCHECKABLE = ["20261220000400_default_privileges"];
 
 type Row = { migration: string; ok: boolean };
@@ -38,9 +40,7 @@ describe("setup check", () => {
     const { rows } = await db.query<Row>(check);
     expect(rows.filter((row) => row.ok)).toEqual([]);
     expect(rows.map((row) => row.migration)).toEqual(
-      migrations
-        .map((name) => name.replace(/\.sql$/, ""))
-        .filter((name) => !UNCHECKABLE.includes(name)),
+      migrations.map((name) => name.replace(/\.sql$/, "")),
     );
     await db.close();
   }, 60_000);
@@ -51,7 +51,9 @@ describe("setup check", () => {
       await db.exec(readFileSync(join(root, "migrations", name), "utf8"));
     }
     const { rows } = await db.query<Row>(check);
-    expect(rows.filter((row) => !row.ok)).toEqual([]);
+    expect(
+      rows.filter((row) => !row.ok && !UNCHECKABLE.includes(row.migration)),
+    ).toEqual([]);
     await db.close();
   }, 60_000);
 });

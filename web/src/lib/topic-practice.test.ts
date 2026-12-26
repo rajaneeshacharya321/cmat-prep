@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { parseSheets, todayCount, weakSpots } from "./desk";
 import { buildStudyPlan } from "./study-plan";
-import { practiceSheet } from "./topic-practice";
+import { practiceRunSheet, practiceSheet } from "./topic-practice";
 
 const now = new Date(2026, 11, 24, 15).getTime();
 
@@ -39,5 +39,30 @@ describe("topic practice sheet", () => {
       }).days[0].category;
     expect(plan([])).toBe("Verbal");
     expect(plan([practiceSheet("Verbal", 2, 10, now - 1000)])).toBe("Verbal");
+  });
+
+  it("records category results and the weakest category in a mixed run", () => {
+    const items = [
+      { category: "Math", answer: 0 },
+      { category: "English", answer: 1 },
+      { category: "Logic", answer: 0 },
+      { category: "Math", answer: 1 },
+      { category: "English", answer: 0 },
+      { category: "Logic", answer: 1 },
+    ];
+    const sheet = practiceRunSheet("Mixed", items, [0, 1, 1, 0, 1, 0], now);
+    expect(sheet).toEqual({
+      at: now,
+      score: 2,
+      total: 6,
+      answered: 6,
+      weakest: "Logic",
+      parts: [
+        { category: "Math", right: 1, total: 2 },
+        { category: "English", right: 1, total: 2 },
+        { category: "Logic", right: 0, total: 2 },
+      ],
+      name: "Practice: Mixed",
+    });
   });
 });

@@ -24,6 +24,13 @@ describe("sample test screen", () => {
     expect(paletteState(false, null, false)).toBe("new");
   });
 
+  it("keeps the demo sample paper free of explicit math delimiters", () => {
+    const text = samplePaper
+      .flatMap((question) => [question.prompt, ...question.options])
+      .join("\n");
+    expect(text).not.toMatch(/\\\(|\\\[/);
+  });
+
   it("formats the clock", () => {
     expect(formatClock(432)).toBe("7:12");
     expect(formatClock(-3)).toBe("0:00");

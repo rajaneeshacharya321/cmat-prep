@@ -6,7 +6,6 @@
 // listed fields.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { z } from "zod";
 
 import type { ApiResult } from "./attempts-api";
 import { createLimiter } from "./rate-limit";
@@ -25,24 +24,67 @@ const reply = (status: number, error: string): ApiResult => ({
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-const dayItem = z.object({
-  day: z.string().regex(DAY),
-  minutes: z.number().int().min(0),
-  questions: z.number().int().min(0),
-  attempts: z.number().int().min(0),
-});
+type ActivityDay = {
+  day: string;
+  minutes: number;
+  questions: number;
+  attempts: number;
+};
 
-const activitySchema = z.object({
-  today: z.string().regex(DAY),
-  days: z.array(dayItem).max(ACTIVITY_MAX_DAYS),
-  currentStreak: z.number().int().min(0),
-  longestStreak: z.number().int().min(0),
-});
-export type Activity = z.infer<typeof activitySchema>;
+export type Activity = {
+  today: string;
+  days: ActivityDay[];
+  currentStreak: number;
+  longestStreak: number;
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isDay = (value: unknown): value is string =>
+  typeof value === "string" && DAY.test(value);
+
+const isCount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0;
 
 export function parseActivity(raw: unknown): Activity | null {
-  const parsed = activitySchema.safeParse(raw);
-  return parsed.success ? parsed.data : null;
+  if (
+    !isRecord(raw) ||
+    !isDay(raw.today) ||
+    !Array.isArray(raw.days) ||
+    raw.days.length > ACTIVITY_MAX_DAYS ||
+    !isCount(raw.currentStreak) ||
+    !isCount(raw.longestStreak)
+  ) {
+    return null;
+  }
+
+  const days: ActivityDay[] = [];
+  for (const value of raw.days) {
+    if (
+      !isRecord(value) ||
+      !isDay(value.day) ||
+      !isCount(value.minutes) ||
+      !isCount(value.questions) ||
+      !isCount(value.attempts)
+    ) {
+      return null;
+    }
+    days.push({
+      day: value.day,
+      minutes: value.minutes,
+      questions: value.questions,
+      attempts: value.attempts,
+    });
+  }
+
+  // Rebuild the response so unexpected fields never reach the browser.
+  return {
+    today: raw.today,
+    days,
+    currentStreak: raw.currentStreak,
+    longestStreak: raw.longestStreak,
+  };
 }
 
 // ?days= is a whole number from 1 to 366 (default 30). Text such as "5abc",

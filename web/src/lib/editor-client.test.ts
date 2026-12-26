@@ -68,3 +68,18 @@ describe("a project without the editor migration", () => {
     });
   });
 });
+
+describe("editor MFA gate", () => {
+  it("returns a clear 403 when the database requires a second factor", async () => {
+    const client = {
+      rpc: async () => ({
+        data: null,
+        error: { message: "editor_mfa_required" },
+      }),
+    } as unknown as Parameters<typeof listReports>[0];
+    expect(await listReports(client, "open")).toEqual({
+      status: 403,
+      body: { error: "editor_mfa_required" },
+    });
+  });
+});

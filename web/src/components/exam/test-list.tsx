@@ -14,6 +14,9 @@ export function TestList() {
   const [starting, setStarting] = useState<string | null>(null);
   const [round, setRound] = useState(0);
 
+  // The page can be kept alive while hidden, so clear "Opening…" on leaving.
+  useEffect(() => () => setStarting(null), []);
+
   useEffect(() => {
     let live = true;
     // Loaded when needed: it brings the validation library with it (T-171).
@@ -54,7 +57,14 @@ export function TestList() {
     }
   }
 
-  if (failed) return <Problem code={failed} onRetry={retry} />;
+  if (failed) {
+    return (
+      <Problem
+        code={failed}
+        onRetry={failed === "not_set_up" ? undefined : retry}
+      />
+    );
+  }
   if (!list) return <p role="status">Loading tests…</p>;
   if (list.items.length === 0) {
     return <p>No test is published yet.</p>;

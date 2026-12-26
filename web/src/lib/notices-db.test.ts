@@ -21,8 +21,10 @@ async function as<T>(
   who: string,
   sql: string,
   params: unknown[] = [],
+  aal: "aal1" | "aal2" = who === EDITOR ? "aal2" : "aal1",
 ) {
   await db.query("select set_config('test.uid', $1, false)", [who]);
+  await db.query("select set_config('test.aal', $1, false)", [aal]);
   await db.exec(`set role ${role}`);
   try {
     const { rows } = await db.query<{ out: T }>(sql, params);
@@ -59,8 +61,11 @@ beforeAll(async () => {
     create table auth.users (id uuid primary key);
     create function auth.uid() returns uuid language sql stable
       as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+    create function auth.jwt() returns jsonb language sql stable
+      as $$ select jsonb_build_object('aal', coalesce(nullif(current_setting('test.aal', true), ''), 'aal1')) $$;
     grant usage on schema auth, public to anon, authenticated;
     grant execute on function auth.uid() to anon, authenticated;
+    grant execute on function auth.jwt() to anon, authenticated;
     insert into auth.users values ('${EDITOR}'), ('${STUDENT}');
   `);
   for (const file of readdirSync(folder).sort()) {
@@ -93,6 +98,21 @@ describe("notices", () => {
     await expect(
       as("authenticated", STUDENT, "select title as out from public.notices"),
     ).rejects.toThrow("permission denied");
+  });
+
+  it("requires AAL2 before an editor can change notices", async () => {
+    await expect(
+      as(
+        "authenticated",
+        EDITOR,
+        "select public.editor_list_notices() as out",
+        [],
+        "aal1",
+      ),
+    ).rejects.toThrow("editor_mfa_required");
+    await expect(
+      as("authenticated", EDITOR, "select public.editor_list_notices() as out"),
+    ).resolves.toBeDefined();
   });
 
   it.each([

@@ -75,6 +75,10 @@ const folder = fileURLToPath(
 const files = readdirSync(folder)
   .filter((name) => name.endsWith(".sql"))
   .sort();
+const setupCheck = readFileSync(
+  join(folder, "..", "checks", "setup-check.sql"),
+  "utf8",
+);
 
 describe("supabase migrations", () => {
   it("are found", () => {
@@ -82,5 +86,8 @@ describe("supabase migrations", () => {
   });
   it.each(files)("%s is safe to run again", (name) => {
     expect(problems(readFileSync(join(folder, name), "utf8"))).toEqual([]);
+  });
+  it.each(files)("%s has a live setup-check predicate", (name) => {
+    expect(setupCheck).toContain(name.slice(0, -4));
   });
 });

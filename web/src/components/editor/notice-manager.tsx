@@ -16,6 +16,8 @@ import { dateProblems } from "@/lib/stale-dates";
 const PROBLEMS: Record<string, string> = {
   not_signed_in: "Your sign-in has ended. Sign in again, then retry.",
   not_editor: "This page is for editors only.",
+  editor_mfa_required:
+    "Verify an authenticator in Account security before using editor tools.",
   not_set_up: "The database has not been updated for this page yet.",
   bad_input: "Check the title, the https source link and both dates.",
   too_many_notices: "200 notices are stored. Delete an old one first.",

@@ -1,27 +1,81 @@
 "use client";
 
-import { useParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { AttemptClient } from "@/lib/attempt-client";
 import type { AttemptQuestion, AttemptView } from "@/lib/attempt-run";
+import {
+  acknowledgeClientQueue,
+  browserQueueStore,
+  claimTabClientId,
+  listClientQueues,
+  mergeIndependentQueues,
+  migrateLegacyQueue,
+  writeClientQueue,
+  type ClientQueue,
+} from "@/lib/client-queues";
+import {
+  takeAttemptPrefetch,
+  withAttemptPrefetch,
+  type AttemptPrefetchHolder,
+} from "@/lib/attempt-prefetch";
 import { addQuestionSeconds } from "@/lib/question-time";
+import { timedFetch } from "@/lib/timed-fetch";
+import {
+  browserPositionStore,
+  readAttemptPosition,
+  removeAttemptPosition,
+  writeAttemptPosition,
+} from "@/lib/attempt-position-store";
 import { codeOf, formatClock, parseTyped } from "@/lib/exam-screen";
 import { rovingGroup } from "@/lib/roving";
-import {
-  browserStore,
-  mergeUnsent,
-  readUnsent,
-  writeUnsent,
-} from "@/lib/pending-store";
-import { AttemptReview } from "./attempt-review";
 import { Problem } from "./problem";
 import "./exam.css";
 
+const MathText = dynamic(() =>
+  import("@/components/content/math-text").then((module) => module.MathText),
+);
+
+const AttemptReview = dynamic(
+  () => import("./attempt-review").then((module) => module.AttemptReview),
+  { loading: () => <p role="status">Loading your review…</p> },
+);
+
+// Start the heavier client modules as soon as the route chunk evaluates. They
+// remain split from the first-load bundle, but can download during hydration.
+const attemptModules = Promise.all([
+  import("@/lib/attempt-client"),
+  import("@/lib/attempt-offline-snapshot"),
+]);
+
+function QuestionText({ text }: { text: string }) {
+  return text.includes("\\(") || text.includes("\\[") ? (
+    <MathText text={text} />
+  ) : (
+    <span className="whitespace-pre-wrap">{text}</span>
+  );
+}
+
 const LETTERS = ["A", "B", "C", "D"];
+
+function subscribeToPath(listener: () => void) {
+  window.addEventListener("popstate", listener);
+  return () => window.removeEventListener("popstate", listener);
+}
+
+const getPathname = () => window.location.pathname;
+const getServerPathname = () => "";
 
 type Screen = {
   view: AttemptView;
   questions: AttemptQuestion[];
+  conflicts: AttemptClient["conflicts"];
   unsaved: number;
   left: number;
 };
@@ -34,8 +88,20 @@ type ActiveQuestionTime = {
 };
 
 export function ExamRunner() {
-  const { id } = useParams<{ id: string }>();
+  // useParams() suspends this dynamic route during static-shell hydration.
+  // useSyncExternalStore keeps the server snapshot generic, then reads the
+  // opaque attempt UUID from the URL after hydration without suspending.
+  const pathname = useSyncExternalStore(
+    subscribeToPath,
+    getPathname,
+    getServerPathname,
+  );
+  const match = /^\/tests\/([^/]+)\/?$/.exec(pathname);
+  const id = match?.[1] ?? "";
   const client = useRef<AttemptClient | null>(null);
+  const clientId = useRef<string | null>(null);
+  const releaseTabIdentity = useRef<(() => void) | null>(null);
+  const recoveredQueues = useRef(new Set<string>());
   const busy = useRef(false);
   const kept = useRef("[]");
   const activeTime = useRef<ActiveQuestionTime>({
@@ -45,6 +111,7 @@ export function ExamRunner() {
     visible: false,
   });
   const [screen, setScreen] = useState<Screen | null>(null);
+  const [recoveryQueues, setRecoveryQueues] = useState<ClientQueue[]>([]);
   const [failed, setFailed] = useState<string | null>(null);
   const [saveFailed, setSaveFailed] = useState<string | null>(null);
   const [at, setAt] = useState(0);
@@ -55,25 +122,65 @@ export function ExamRunner() {
 
   const show = useCallback(() => {
     const current = client.current;
-    if (!current?.view) return;
-    // Every change and every save passes here, so the browser copy stays true.
-    // Written only when this tab's own list changes: an idle second tab must
-    // not wipe what another tab is still holding.
-    const open = current.view.status === "in_progress";
+    const tabId = clientId.current;
+    if (!current) return;
+    const view = current.view;
+    if (!view) return;
+    // Each tab persists only its own queue. A closed/expired attempt never
+    // clears another tab's unsent work.
+    const open = view.status === "in_progress";
     const changes = open ? current.changes : [];
     const text = JSON.stringify(changes);
-    if (!open || text !== kept.current) {
-      if (open) mergeUnsent(browserStore(), current.view.id, changes);
-      else writeUnsent(browserStore(), current.view.id, changes);
+    if (open && tabId && text !== kept.current) {
+      writeClientQueue(browserQueueStore(), view.id, tabId, changes);
       kept.current = text;
     }
+    if (tabId && open && !current.positionPending) {
+      writeAttemptPosition(
+        browserPositionStore(),
+        view.id,
+        tabId,
+        view.currentPosition,
+        false,
+      );
+    } else if (tabId && !open) {
+      removeAttemptPosition(browserPositionStore(), view.id, tabId);
+      void import("@/lib/attempt-offline-snapshot").then(
+        ({ clearAttemptSnapshot }) =>
+          clearAttemptSnapshot(browserQueueStore(), view.id, tabId),
+      );
+    }
+    const remoteIndex = current.questions.findIndex(
+      (question) => question.position === view.currentPosition,
+    );
+    if (remoteIndex >= 0) {
+      setAt((previous) => (previous === remoteIndex ? previous : remoteIndex));
+    }
     setScreen({
-      view: current.view,
+      view,
       questions: current.questions,
+      conflicts: current.conflicts,
       unsaved: current.unsaved,
       left: current.secondsLeft(),
     });
   }, []);
+
+  useEffect(() => {
+    const onStorage = () => {
+      const tabId = clientId.current;
+      if (!tabId) return;
+      setRecoveryQueues(
+        listClientQueues(browserQueueStore(), id).filter(
+          (queue) =>
+            queue.client !== tabId &&
+            queue.changes.length > 0 &&
+            !recoveredQueues.current.has(queue.client),
+        ),
+      );
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [id]);
 
   const recordTime = useCallback((now = Date.now(), force = false) => {
     const clock = activeTime.current;
@@ -98,44 +205,182 @@ export function ExamRunner() {
   }, []);
 
   useEffect(() => {
+    if (!id) return;
     let live = true;
     // Loaded here: it brings the validation library with it (T-171).
-    const load = import("@/lib/attempt-client").then(
-      async ({ createAttemptClient }) => {
-        const next = createAttemptClient({ seqFloor: () => Date.now() });
-        await next.resume(id);
-        next.restore(readUnsent(browserStore(), id));
-        return next;
+    const load = attemptModules.then(
+      async ([
+        { AttemptError, createAttemptClient },
+        { restoreOfflineAttempt, writeAttemptSnapshot },
+      ]) => {
+        const identity = await claimTabClientId(id);
+        try {
+          const store = browserQueueStore();
+          const restored = migrateLegacyQueue(store, id, identity.clientId);
+          const savedPosition = readAttemptPosition(
+            browserPositionStore(),
+            id,
+            identity.clientId,
+          );
+          const otherQueues = listClientQueues(store, id).filter(
+            (queue) =>
+              queue.client !== identity.clientId && queue.changes.length > 0,
+          );
+          const merged = mergeIndependentQueues(restored, otherQueues);
+          const prefetch = takeAttemptPrefetch(
+            window as Window & AttemptPrefetchHolder,
+          );
+          const next = createAttemptClient({
+            fetch: withAttemptPrefetch(id, prefetch, timedFetch),
+            seqFloor: () => Date.now(),
+            clientId: identity.clientId,
+            onView: (view) =>
+              writeAttemptSnapshot(store, id, identity.clientId, view),
+          });
+          try {
+            await next.resume(id);
+          } catch (error) {
+            if (!(error instanceof AttemptError) || error.code !== "network") {
+              throw error;
+            }
+            const offline = restoreOfflineAttempt(
+              store,
+              id,
+              identity.clientId,
+              restored,
+            );
+            if (!offline) throw error;
+            next.restoreOffline(offline);
+          }
+          next.restore(merged.changes);
+          return {
+            next,
+            identity,
+            recoveries: merged.recoveries,
+            mergedClients: merged.mergedClients,
+            savedPosition,
+          };
+        } catch (error) {
+          identity.release();
+          throw error;
+        }
       },
     );
     load.then(
-      (next) => {
-        if (!live) return;
+      ({ next, identity, recoveries, mergedClients, savedPosition }) => {
+        if (!live) {
+          next.dispose();
+          identity.release();
+          return;
+        }
         client.current = next;
+        clientId.current = identity.clientId;
+        // Lets a reload without a network start this screen again.
+        void navigator.serviceWorker?.ready.then((registration) =>
+          registration.active?.postMessage({
+            type: "keep-attempt",
+            path: window.location.pathname,
+            files: performance
+              .getEntriesByType("resource")
+              .map((entry) => new URL(entry.name).pathname)
+              .filter((name) => name.startsWith("/_next/static/")),
+          }),
+        );
+        releaseTabIdentity.current = identity.release;
+        recoveredQueues.current = new Set(mergedClients);
+        setRecoveryQueues(recoveries);
+        kept.current = "[]";
+        if (
+          savedPosition?.pending &&
+          next.view?.status === "in_progress" &&
+          next.questions.some(
+            (question) => question.position === savedPosition.position,
+          )
+        ) {
+          void next.setPosition(savedPosition.position).then(show).catch(show);
+        }
         show();
       },
       (error: unknown) => {
         if (live) setFailed(codeOf(error));
       },
     );
-    // The client is kept: leaving the page still sends what waits.
     return () => {
       live = false;
+      client.current?.dispose();
+      releaseTabIdentity.current?.();
+      releaseTabIdentity.current = null;
+      clientId.current = null;
     };
   }, [id, round, show]);
 
   const save = useCallback(async () => {
     const current = client.current;
+    const tabId = clientId.current;
     if (current?.view?.status !== "in_progress" || !current.unsaved) return;
     try {
-      // False means the attempt ended on the server: fetch the result.
-      if (!(await current.flush())) await current.refresh();
+      // Only acknowledge operations from this tab's queue. Other clients'
+      // same-question edits remain independently recoverable.
+      const sent = current.changes;
+      if (!(await current.flush())) {
+        await current.refresh();
+      } else if (sent.length > 0 && current.view && tabId) {
+        const remaining = current.changes;
+        const accepted = sent.filter(
+          (change) =>
+            !remaining.some((item) =>
+              change.operationId && item.operationId
+                ? change.operationId === item.operationId
+                : change.position === item.position && change.seq === item.seq,
+            ),
+        );
+        const store = browserQueueStore();
+        acknowledgeClientQueue(store, current.view.id, tabId, accepted);
+        for (const sourceClient of recoveredQueues.current) {
+          acknowledgeClientQueue(
+            store,
+            current.view.id,
+            sourceClient,
+            accepted,
+          );
+        }
+        writeClientQueue(store, current.view.id, tabId, remaining);
+        kept.current = JSON.stringify(remaining);
+        setRecoveryQueues(
+          listClientQueues(store, current.view.id).filter(
+            (queue) =>
+              queue.client !== tabId &&
+              queue.changes.length > 0 &&
+              !recoveredQueues.current.has(queue.client),
+          ),
+        );
+      }
       setSaveFailed(null);
     } catch (error) {
       setSaveFailed(codeOf(error));
     }
     show();
   }, [show]);
+
+  const recoverQueue = useCallback(
+    (queue: ClientQueue) => {
+      const current = client.current;
+      if (!current || current.unsaved > 0 || current.conflicts.length > 0)
+        return;
+      current.restore(queue.changes);
+      recoveredQueues.current.add(queue.client);
+      setTyped((all) => {
+        const next = { ...all };
+        for (const change of queue.changes) delete next[change.position];
+        return next;
+      });
+      setRecoveryQueues((all) =>
+        all.filter((item) => item.client !== queue.client),
+      );
+      show();
+    },
+    [show],
+  );
 
   const submit = useCallback(async () => {
     const current = client.current;
@@ -144,7 +389,20 @@ export function ExamRunner() {
     busy.current = true;
     setSending(true);
     try {
+      const sent = current.changes;
       await current.submit();
+      if (current.view?.status === "submitted" && current.unsaved === 0) {
+        const tabId = clientId.current;
+        if (tabId) {
+          const store = browserQueueStore();
+          acknowledgeClientQueue(store, current.view.id, tabId, sent);
+          for (const sourceClient of recoveredQueues.current) {
+            acknowledgeClientQueue(store, current.view.id, sourceClient, sent);
+          }
+          writeClientQueue(store, current.view.id, tabId, []);
+          kept.current = "[]";
+        }
+      }
       setSaveFailed(null);
       setAsking(false);
     } catch (error) {
@@ -156,6 +414,31 @@ export function ExamRunner() {
   }, [recordTime, show]);
 
   const open = screen?.view.status === "in_progress";
+
+  // The server cursor is shared by every client. show() reconciles the local
+  // index whenever the authenticated poll or a local action refreshes the view.
+  function navigateTo(index: number) {
+    const target = Math.max(0, Math.min(index, questions.length - 1));
+    const question = questions[target];
+    if (!question) return;
+    setAt(target);
+    const current = client.current;
+    const tabId = clientId.current;
+    if (!current || !tabId) return;
+    writeAttemptPosition(
+      browserPositionStore(),
+      id,
+      tabId,
+      question.position,
+      true,
+    );
+    const saving = current.setPosition(question.position);
+    show();
+    void saving.then(show).catch((error: unknown) => {
+      setSaveFailed(codeOf(error));
+      show();
+    });
+  }
 
   // Switch the active-question clock when Previous/Next or the palette changes.
   // The previous question is flushed before the next one starts accumulating.
@@ -200,7 +483,9 @@ export function ExamRunner() {
     let ticks = 0;
     const timer = setInterval(() => {
       ticks += 1;
-      recordTime();
+      // Time alone is recorded every 15 s; each record is a write and a stored row.
+      // Answers are still sent by the 3 s save below.
+      if (ticks % 15 === 0) recordTime();
       show();
       if (client.current?.secondsLeft() === 0) {
         if (ticks % 5 === 1) void submit();
@@ -306,6 +591,79 @@ export function ExamRunner() {
         </span>
       </div>
       {saveFailed ? <Problem code={saveFailed} onRetry={save} /> : null}
+      {recoveryQueues.length > 0 ? (
+        <section
+          className="xm-card"
+          aria-label="Unsent answers from other tabs"
+        >
+          <h2>Unsent answers from another tab</h2>
+          <p>
+            These queues are kept separate so simultaneous edits are not
+            silently merged. Recover one queue at a time after saving or
+            resolving this tab’s current unsent answers.
+          </p>
+          {recoveryQueues.map((queue) => (
+            <div key={queue.client}>
+              <p>
+                {queue.changes.length} unsent answer
+                {queue.changes.length === 1 ? "" : "s"} saved by another tab.
+              </p>
+              <button
+                type="button"
+                disabled={screen.unsaved > 0 || screen.conflicts.length > 0}
+                onClick={() => recoverQueue(queue)}
+              >
+                Recover this queue
+              </button>
+            </div>
+          ))}
+        </section>
+      ) : null}
+      {screen.conflicts.length > 0 ? (
+        <section className="xm-card" aria-label="Answer conflicts">
+          <h2>Answers changed on another device</h2>
+          <p>Choose which answer to keep before submitting.</p>
+          {screen.conflicts.map((conflict) => (
+            <div key={conflict.position}>
+              <p>
+                Question {conflict.position + 1}: synced answer{" "}
+                {conflict.number ??
+                  (conflict.chosen === null
+                    ? "blank"
+                    : LETTERS[conflict.chosen])}
+                {conflict.flagged ? " (flagged)" : ""}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  client.current?.useServerAnswer(conflict.position);
+                  setTyped((all) => {
+                    const next = { ...all };
+                    delete next[conflict.position];
+                    return next;
+                  });
+                  setSaveFailed(null);
+                  show();
+                }}
+              >
+                Keep synced answer
+              </button>{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  if (client.current?.reapplyLocalAnswer(conflict.position)) {
+                    setSaveFailed(null);
+                    show();
+                    void save();
+                  }
+                }}
+              >
+                Use this device’s answer
+              </button>
+            </div>
+          ))}
+        </section>
+      ) : null}
 
       {/* Previous and Next change the question in place: say which one. */}
       <p className="sr-only" role="status">
@@ -313,7 +671,7 @@ export function ExamRunner() {
       </p>
       <fieldset key={q.position}>
         <legend className="xm-stem">
-          {at + 1}. {q.stem}
+          {at + 1}. <QuestionText text={q.stem} />
         </legend>
         <p>{q.section}</p>
         {q.kind === "numeric" ? (
@@ -347,7 +705,7 @@ export function ExamRunner() {
                 onChange={() => set(i, q.flagged)}
               />
               <span>
-                {LETTERS[i]}. {option}
+                {LETTERS[i]}. <QuestionText text={option} />
               </span>
             </label>
           ))
@@ -355,13 +713,17 @@ export function ExamRunner() {
       </fieldset>
 
       <div className="xm-row">
-        <button type="button" disabled={at === 0} onClick={() => setAt(at - 1)}>
+        <button
+          type="button"
+          disabled={at === 0}
+          onClick={() => navigateTo(at - 1)}
+        >
           Previous
         </button>
         <button
           type="button"
           disabled={at >= questions.length - 1}
-          onClick={() => setAt(at + 1)}
+          onClick={() => navigateTo(at + 1)}
         >
           Next
         </button>
@@ -404,7 +766,7 @@ export function ExamRunner() {
             aria-current={i === at ? "step" : undefined}
             tabIndex={i === at ? 0 : -1}
             aria-label={`Question ${i + 1}, ${answered(item) ? "answered" : "not answered"}${item.flagged ? ", marked for later" : ""}`}
-            onClick={() => setAt(i)}
+            onClick={() => navigateTo(i)}
           >
             {i + 1}
           </button>

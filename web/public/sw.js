@@ -12,6 +12,18 @@ const OFFLINE = "/offline.html";
 const KEPT = ["/", "/dashboard", "/sample", "/sample/resume", "/privacy"];
 const GUIDE = /^\/guides(\/[a-z0-9-]+)?$/;
 const isKept = (path) => KEPT.includes(path) || GUIDE.test(path);
+const ATTEMPT = /^\/tests\/[a-z0-9-]+$/;
+const isGenericAttemptShell = async (response) => {
+  if (!keepable(response)) return false;
+  if (!(response.headers?.get("content-type") ?? "").includes("text/html"))
+    return false;
+  const html = await response.clone().text();
+  return (
+    html.includes("Loading your test") &&
+    html.includes("<title>Your test |") &&
+    !/(?:attemptId|answerKey|correctNumber|userId|email)/i.test(html)
+  );
+};
 const SAVED_AT_INSTALL = ["/sample", "/sample/resume", "/dashboard"];
 const MAX_FILES = 150;
 
@@ -101,18 +113,88 @@ async function activate() {
   await self.clients.claim();
 }
 
+// Next starts a test page by fetching its data (__NEXT_CLIENT_RESUME in the
+// shell) and does nothing until that answers, so offline it must be saved too.
+// Like the shell it is the same for every attempt and holds nothing private.
+const RESUME =
+  /__NEXT_CLIENT_RESUME=fetch\(location\.pathname\+'\?(_rsc=[\w-]+)'/;
+const RESUME_HEADERS = {
+  rsc: "1",
+  "next-router-prefetch": "1",
+  "next-router-segment-prefetch": "/_full",
+};
+const resumeKey = (path) => `${path}?resume`;
+const isResume = (request, path) =>
+  ATTEMPT.test(path) &&
+  request.headers?.get("next-router-segment-prefetch") === "/_full";
+
+async function saveResume(path, response) {
+  if (!keepable(response)) return;
+  if (
+    !(response.headers?.get("content-type") ?? "").includes("text/x-component")
+  )
+    return;
+  const data = await response.clone().text();
+  // Field names only: the page's own markup has words like "entry-email".
+  if (/"(?:attemptId|answerKey|correctNumber|userId|email)"\s*:/i.test(data))
+    return;
+  const pages = await caches.open(PAGES);
+  await pages.put(resumeKey(path), response);
+}
+
+async function resume(event, path) {
+  try {
+    const response = await fetch(event.request);
+    event.waitUntil(saveResume(path, response.clone()));
+    return response;
+  } catch {
+    const pages = await caches.open(PAGES);
+    const saved = await pages.match(resumeKey(path), { ignoreVary: true });
+    return saved ?? Response.error();
+  }
+}
+
+// A test opened by a link inside the site never loads as a document, so the
+// test screen asks for its two files to be kept.
+async function keepAttempt(path, loaded = []) {
+  if (!ATTEMPT.test(path)) return;
+  // Scripts the screen loaded on demand are not named in its shell.
+  const files = await caches.open(FILES);
+  await Promise.allSettled(
+    loaded
+      .filter((name) => String(name).startsWith("/_next/static/"))
+      .map(async (name) => {
+        if (await files.match(name, { ignoreVary: true })) return;
+        const response = await fetch(name);
+        if (keepable(response)) await files.put(name, response);
+      }),
+  );
+  const shell = await fetch(path);
+  if (!(await isGenericAttemptShell(shell))) return;
+  const query = (await shell.clone().text()).match(RESUME)?.[1];
+  await savePage(path, shell);
+  if (query)
+    await saveResume(
+      path,
+      await fetch(`${path}?${query}`, { headers: RESUME_HEADERS }),
+    );
+}
+
 // The network first, so a new release shows at once; the copy only without it.
 async function page(event, path) {
   try {
     const response = await fetch(event.request);
-    if (isKept(path) && keepable(response))
+    const genericAttempt =
+      ATTEMPT.test(path) && (await isGenericAttemptShell(response));
+    if ((isKept(path) || genericAttempt) && keepable(response))
       event.waitUntil(savePage(path, response.clone()));
     return response;
   } catch {
     const pages = await caches.open(PAGES);
-    const saved = isKept(path)
-      ? await pages.match(path, { ignoreVary: true })
-      : undefined;
+    const saved =
+      isKept(path) || ATTEMPT.test(path)
+        ? await pages.match(path, { ignoreVary: true })
+        : undefined;
     return saved ?? (await pages.match(OFFLINE)) ?? Response.error();
   }
 }
@@ -143,6 +225,17 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
   if (/^\/(api|auth)(\/|$)/.test(url.pathname)) return;
   if (request.mode === "navigate") event.respondWith(page(event, url.pathname));
+  else if (isResume(request, url.pathname))
+    event.respondWith(resume(event, url.pathname));
   else if (url.pathname.startsWith("/_next/static/"))
     event.respondWith(file(event));
+});
+self.addEventListener("message", (event) => {
+  if (event.data?.type !== "keep-attempt") return;
+  const { path, files } = event.data;
+  event.waitUntil(
+    keepAttempt(String(path), Array.isArray(files) ? files : []).catch(
+      () => {},
+    ),
+  );
 });

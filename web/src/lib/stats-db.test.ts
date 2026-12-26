@@ -12,6 +12,10 @@ import { parseStats, warning, type QuestionStat } from "./stats-client";
 const EDITOR = "00000000-0000-0000-0000-00000000000e";
 const ALICE = "00000000-0000-0000-0000-00000000000a";
 const BOB = "00000000-0000-0000-0000-00000000000b";
+const CLIENT = "30000000-0000-4000-8000-00000000000b";
+let opCounter = 1;
+const nextOp = () =>
+  `50000000-0000-4000-8000-${String(opCounter++).padStart(12, "0")}`;
 const TEST = "10000000-0000-0000-0000-000000000001";
 const folder = fileURLToPath(
   new URL("../../../supabase/migrations/", import.meta.url),
@@ -27,8 +31,10 @@ async function call<T>(
   user: string | null,
   sql: string,
   params: unknown[] = [],
+  aal: "aal1" | "aal2" = user === EDITOR ? "aal2" : "aal1",
 ): Promise<T> {
   await db.query("select set_config('test.uid', $1, false)", [user ?? ""]);
+  await db.query("select set_config('test.aal', $1, false)", [aal]);
   await db.exec(`set role ${role}`);
   try {
     const { rows } = await db.query<{ out: T }>(sql, params);
@@ -46,7 +52,17 @@ const stats = (user: string | null, slug = "one") =>
     [slug],
   );
 
-async function take(user: string, answers: object[], submit = true) {
+async function take(
+  user: string,
+  answers: {
+    position: number;
+    chosen?: number | null;
+    number?: number | null;
+    seq: number;
+    flagged?: boolean;
+  }[],
+  submit = true,
+) {
   const { id } = await call<{ id: string }>(
     "authenticated",
     user,
@@ -56,7 +72,18 @@ async function take(user: string, answers: object[], submit = true) {
     "authenticated",
     user,
     "select public.save_answers($1, $2::jsonb) as out",
-    [id, JSON.stringify(answers)],
+    [
+      id,
+      JSON.stringify(
+        answers.map((answer) => ({
+          ...answer,
+          flagged: answer.flagged ?? false,
+          baseRevision: 0,
+          clientId: CLIENT,
+          operationId: nextOp(),
+        })),
+      ),
+    ],
   );
   if (submit) {
     await call(
@@ -77,8 +104,11 @@ beforeAll(async () => {
     create table auth.users (id uuid primary key);
     create function auth.uid() returns uuid language sql stable
       as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+    create function auth.jwt() returns jsonb language sql stable
+      as $$ select jsonb_build_object('aal', coalesce(nullif(current_setting('test.aal', true), ''), 'aal1')) $$;
     grant usage on schema auth, public to anon, authenticated;
     grant execute on function auth.uid() to anon, authenticated;
+    grant execute on function auth.jwt() to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;
     alter default privileges in schema public grant execute on functions to anon, authenticated;
     insert into auth.users values ('${EDITOR}'), ('${ALICE}'), ('${BOB}');
@@ -143,6 +173,19 @@ describe("editor_question_stats", () => {
     await expect(
       call("anon", null, "select public.editor_question_stats('one') as out"),
     ).rejects.toThrow(/permission denied/);
+  });
+
+  it("requires AAL2 for editor statistics", async () => {
+    await expect(
+      call(
+        "authenticated",
+        EDITOR,
+        "select public.editor_question_stats('one') as out",
+        [],
+        "aal1",
+      ),
+    ).rejects.toThrow("editor_mfa_required");
+    await expect(stats(EDITOR)).resolves.toBeDefined();
   });
 });
 

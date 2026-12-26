@@ -97,6 +97,22 @@ describe("GET /api/tests", () => {
     expect(res.status).toBe(401);
   });
 
+  it.each([
+    ["PGRST202", "function public.list_published_tests was not found"],
+    ["PGRST204", "column public.tests.valid_until was not found"],
+    ["42703", "column valid_until does not exist"],
+  ])(
+    "answers 503 not_set_up for missing schema code %s without exposing details",
+    async (code, message) => {
+      settings();
+      rpc.mockResolvedValue({ data: null, error: { code, message } });
+      const res = await route.GET(get());
+      expect(res.status).toBe(503);
+      expect(await res.json()).toEqual({ error: "not_set_up" });
+      expect(res.headers.get("Cache-Control")).toBe("no-store");
+    },
+  );
+
   it("answers 502 for another database error, without its text", async () => {
     settings();
     rpc.mockResolvedValue({
@@ -133,11 +149,11 @@ describe("GET /api/tests", () => {
     vi.restoreAllMocks();
   });
 
-  it("answers 429 with Retry-After past 60 a minute per address", async () => {
+  it("answers 429 with Retry-After past 600 a minute per address", async () => {
     settings();
     rpc.mockResolvedValue({ data: { items: [] }, error: null });
     const address = ip();
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 600; i++) {
       expect((await route.GET(get(address))).status).toBe(200);
     }
     const res = await route.GET(get(address));

@@ -16,8 +16,14 @@ const folder = fileURLToPath(
 
 let db: PGlite;
 
-async function as<T>(who: string, sql: string, params: unknown[] = []) {
+async function as<T>(
+  who: string,
+  sql: string,
+  params: unknown[] = [],
+  aal: "aal1" | "aal2" = who === EDITOR ? "aal2" : "aal1",
+) {
   await db.query("select set_config('test.uid', $1, false)", [who]);
+  await db.query("select set_config('test.aal', $1, false)", [aal]);
   await db.exec("set role authenticated");
   try {
     const { rows } = await db.query<{ out: T }>(sql, params);
@@ -60,8 +66,11 @@ beforeAll(async () => {
     create table auth.users (id uuid primary key);
     create function auth.uid() returns uuid language sql stable
       as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+    create function auth.jwt() returns jsonb language sql stable
+      as $$ select jsonb_build_object('aal', coalesce(nullif(current_setting('test.aal', true), ''), 'aal1')) $$;
     grant usage on schema auth, public to anon, authenticated;
     grant execute on function auth.uid() to anon, authenticated;
+    grant execute on function auth.jwt() to anon, authenticated;
     insert into auth.users values ('${EDITOR}'), ('${STUDENT}');
   `);
   for (const name of readdirSync(folder).sort()) {
@@ -77,6 +86,15 @@ afterAll(async () => {
 });
 
 describe("editor functions", () => {
+  it("requires AAL2 even when the caller is an editor", async () => {
+    await expect(
+      as(EDITOR, "select public.editor_list_tests() as out", [], "aal1"),
+    ).rejects.toThrow("editor_mfa_required");
+    await expect(
+      as(EDITOR, "select public.editor_list_tests() as out", [], "aal2"),
+    ).resolves.toBeDefined();
+  });
+
   it("refuse everyone who is not an editor", async () => {
     for (const call of [
       "public.editor_list_tests()",

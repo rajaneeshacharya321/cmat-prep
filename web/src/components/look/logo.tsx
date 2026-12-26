@@ -4,9 +4,9 @@ import { brand } from "@/lib/brand";
 
 // The mark and the name, linking home. Styled by the page that holds it
 // (.logo inside .home or .ex).
-export function Logo() {
+export function Logo({ prefetch }: { prefetch?: boolean } = {}) {
   return (
-    <Link className="logo" href="/">
+    <Link className="logo" href="/" prefetch={prefetch}>
       {/* A pencilled answer bubble with a teacher's red tick: no letters, so a new name keeps it. */}
       <svg viewBox="0 0 48 48" aria-hidden="true">
         <circle

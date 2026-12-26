@@ -27,6 +27,8 @@ function view(over: Partial<AttemptView> = {}): AttemptView {
     endsAt: "2026-12-16T11:30:00.000Z",
     serverNow: "2026-12-16T10:00:00.000Z",
     timingTracked: false,
+    currentPosition: 0,
+    positionRevision: 0,
     questions: [0, 1, 2].map((position) => ({
       position,
       section: "verbal",
@@ -35,6 +37,7 @@ function view(over: Partial<AttemptView> = {}): AttemptView {
       chosen: null,
       flagged: false,
       seq: 0,
+      revision: 0,
     })),
     result: null,
     ...over,
@@ -288,6 +291,16 @@ describe("answers not saved yet", () => {
     expect(savePayload(new Map())).toEqual([]);
   });
 
+  it("does not send the local in-flight marker to the server", () => {
+    const inFlight = {
+      ...change(0, 1, 1),
+      inFlight: true,
+    };
+    expect(savePayload(new Map([[0, inFlight]]))[0]).not.toHaveProperty(
+      "inFlight",
+    );
+  });
+
   it("forgets what was saved but keeps a change made during the call", () => {
     let pending: Pending = new Map();
     pending = queueChange(pending, change(0, 1));
@@ -300,21 +313,52 @@ describe("answers not saved yet", () => {
     expect(left.get(1)?.seq).toBe(3);
   });
 
+  it("does not clear a newer operation that reused the same sequence", () => {
+    const first = {
+      ...change(0, 1, 1),
+      operationId: "11111111-1111-4111-8111-111111111111",
+    };
+    const newer = {
+      ...change(0, 2, 1),
+      operationId: "22222222-2222-4222-8222-222222222222",
+    };
+    const pending: Pending = new Map([[0, newer]]);
+    expect(
+      afterSave(
+        pending,
+        [first],
+        [
+          {
+            position: 0,
+            seq: 1,
+            operationId: first.operationId,
+          },
+        ],
+      ).get(0),
+    ).toEqual(newer);
+  });
+
   it("keeps everything when the save failed (nothing is passed to afterSave)", () => {
     const pending = queueChange(new Map(), change(0, 1));
     expect(savePayload(pending)).toHaveLength(1);
   });
 
-  it("lets a newer change on this device show over the account's answer", () => {
+  it("keeps local unsent edits visible even when another client has a higher sequence", () => {
     const v = view();
-    v.questions[0] = { ...v.questions[0], chosen: 2, seq: 5 };
-    v.questions[1] = { ...v.questions[1], chosen: 3, seq: 5 };
+    v.questions[0] = { ...v.questions[0], chosen: 2, seq: 5, revision: 2 };
+    v.questions[1] = { ...v.questions[1], chosen: 3, seq: 5, revision: 2 };
     let pending: Pending = new Map();
-    pending = queueChange(pending, change(0, 6, 1));
-    pending = queueChange(pending, change(1, 4, 0));
+    pending = queueChange(pending, {
+      ...change(0, 6, 1),
+      baseRevision: 2,
+    });
+    pending = queueChange(pending, {
+      ...change(1, 4, 0),
+      baseRevision: 1,
+    });
     const shown = withPending(v, pending);
     expect(shown[0].chosen).toBe(1);
-    expect(shown[1].chosen).toBe(3);
+    expect(shown[1].chosen).toBe(0);
     expect(shown[2].chosen).toBeNull();
   });
 });
@@ -324,6 +368,8 @@ describe("the save call", () => {
     expect(parseSaveResult({ saved: true, status: "in_progress" })).toEqual({
       saved: true,
       status: "in_progress",
+      accepted: [],
+      conflicts: [],
     });
     expect(parseSaveResult({ saved: true })).toBeNull();
     expect(parseSaveResult("ok")).toBeNull();
@@ -336,5 +382,29 @@ describe("the save call", () => {
       "fetch-result",
     );
     expect(nextStep(null)).toBe("retry");
+  });
+
+  it("parses canonical conflict answers without treating them as transport failures", () => {
+    expect(
+      parseSaveResult({
+        saved: false,
+        status: "in_progress",
+        accepted: [],
+        conflicts: [
+          {
+            position: 1,
+            seq: 8,
+            revision: 3,
+            chosen: 2,
+            number: null,
+            flagged: true,
+            secondsSpent: 25,
+          },
+        ],
+      }),
+    ).toMatchObject({
+      saved: false,
+      conflicts: [{ position: 1, revision: 3, chosen: 2 }],
+    });
   });
 });

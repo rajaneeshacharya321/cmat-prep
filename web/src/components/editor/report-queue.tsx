@@ -18,6 +18,8 @@ import { useSignedIn } from "@/lib/supabase/use-signed-in";
 const PROBLEMS: Record<string, string> = {
   not_signed_in: "Your sign-in has ended. Sign in again, then retry.",
   not_editor: "This page is for editors only.",
+  editor_mfa_required:
+    "Verify an authenticator in Account security before using editor tools.",
   not_set_up: "The database has not been updated for this page yet.",
   rate_limited: "Too many tries. Wait a minute, then retry.",
   network: "No connection. Check it, then retry.",

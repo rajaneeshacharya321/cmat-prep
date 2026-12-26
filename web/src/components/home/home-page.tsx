@@ -4,14 +4,17 @@ import Link from "next/link";
 import {
   useCallback,
   useEffect,
+  lazy,
+  Suspense,
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentProps,
+  type ComponentType,
   type CSSProperties,
 } from "react";
 
 import { AccountLink } from "@/components/entry/account-link";
-import { AdmitSlip } from "@/components/entry/admit-slip";
 import { Gateway } from "@/components/entry/gateway";
 import { Logo } from "@/components/look/logo";
 import { SideRail } from "@/components/look/side-rail";
@@ -44,13 +47,41 @@ import {
   type Camera,
 } from "@/lib/sheet-effects";
 import { playSound } from "@/lib/sound";
-import { surpriseAt } from "@/lib/surprises";
+import { surpriseAt, type SurpriseId } from "@/lib/surprises";
 import { useSignedIn } from "@/lib/supabase/use-signed-in";
 
 import "./home.css";
 import "./effects.css";
-import { PaperPlane } from "./paper-plane";
-import { Surprise } from "./surprises";
+
+// What a late chunk becomes if it cannot load (offline).
+const unloaded = () => ({ default: () => null });
+
+// Loaded on the first press of "Surprise me", to keep the home page inside its
+// script budget. If it cannot load, the press just deals a new sheet.
+const Surprise = lazy<ComponentType<{ id: SurpriseId }>>(() =>
+  import("./surprises")
+    .then((module) => ({ default: module.Surprise }))
+    .catch(unloaded),
+);
+
+// The paper plane is a toy, so it follows the page.
+const PaperPlane = lazy<
+  ComponentType<ComponentProps<typeof import("./paper-plane").PaperPlane>>
+>(() =>
+  import("./paper-plane")
+    .then((module) => ({ default: module.PaperPlane }))
+    .catch(unloaded),
+);
+
+// The invitation is only needed after a scan, so it also loads late.
+type SlipProps = ComponentProps<
+  typeof import("@/components/entry/admit-slip").AdmitSlip
+>;
+const AdmitSlip = lazy<ComponentType<SlipProps>>(() =>
+  import("@/components/entry/admit-slip")
+    .then((module) => ({ default: module.AdmitSlip }))
+    .catch(unloaded),
+);
 
 type Phase =
   | "fresh"
@@ -84,11 +115,6 @@ export function HomePage() {
     toastTimer.current = window.setTimeout(() => setToast(""), 3000);
   }
 
-  // Most links have no page behind them yet: say so instead of going nowhere.
-  function soon() {
-    say("That page comes next. For now this is just the home page.");
-  }
-
   function surpriseMe() {
     if (still) return;
     say(surpriseAt(presses).caption);
@@ -99,24 +125,44 @@ export function HomePage() {
 
   return (
     <div className={classes("home", play && "play")}>
-      <SideRail current="home" onSoon={soon} />
+      <SideRail current="home" />
       <header className="hd">
         <Logo />
         <div className="hd-end">
           <nav className="nav" aria-label="Main">
-            <button type="button" onClick={soon} onPointerEnter={hover}>
+            <Link
+              className="tab"
+              href="/tests"
+              prefetch={false}
+              onPointerEnter={hover}
+            >
               Mock tests
-            </button>
-            <button type="button" onClick={soon} onPointerEnter={hover}>
+            </Link>
+            <Link
+              className="tab"
+              href="/practice"
+              prefetch={false}
+              onPointerEnter={hover}
+            >
               Practice
-            </button>
-            <button type="button" onClick={soon} onPointerEnter={hover}>
+            </Link>
+            <Link
+              className="tab"
+              href="/guides"
+              prefetch={false}
+              onPointerEnter={hover}
+            >
               Lessons
-            </button>
+            </Link>
             <Link className="desk" href="/dashboard" onPointerEnter={hover}>
               Your desk
             </Link>
-            <Link className="go" href="/sample" onPointerEnter={hover}>
+            <Link
+              className="go"
+              href="/sample"
+              prefetch={false}
+              onPointerEnter={hover}
+            >
               Take a mock
             </Link>
           </nav>
@@ -130,15 +176,19 @@ export function HomePage() {
           <Gateway />
           <AnswerSheet onSurprise={surpriseMe} calm={calm} play={play} />
           {surprise && !still ? (
-            <Surprise key={presses} id={surprise.id} />
+            <Suspense fallback={null}>
+              <Surprise key={presses} id={surprise.id} />
+            </Suspense>
           ) : null}
         </div>
       </main>
 
       <footer className="ft">
-        © {brand.name}. Early preview: the links are not wired up yet.
+        © {brand.name}. <a href="/privacy">Privacy</a>
       </footer>
-      <PaperPlane still={still} />
+      <Suspense fallback={null}>
+        <PaperPlane still={still} />
+      </Suspense>
       <div className={classes("toast", toast !== "" && "on")} role="status">
         {toast}
       </div>
@@ -550,7 +600,7 @@ function AnswerSheet({
             {result ? `${result.score} out of ${result.total}. ${verdict}` : ""}
           </p>
           <div className="acts">
-            <Link className="scanb" href="/sample">
+            <Link className="scanb" href="/sample" prefetch={false}>
               Sit the sample test
             </Link>
             <button
@@ -599,16 +649,18 @@ function AnswerSheet({
         </span>
       </section>
       {offerSlip && result ? (
-        <AdmitSlip
-          ref={slipRef}
-          name={name.trim()}
-          score={result.score}
-          total={result.total}
-          onDismiss={() => {
-            setDeclined(true);
-            againRef.current?.focus({ preventScroll: true });
-          }}
-        />
+        <Suspense fallback={null}>
+          <AdmitSlip
+            ref={slipRef}
+            name={name.trim()}
+            score={result.score}
+            total={result.total}
+            onDismiss={() => {
+              setDeclined(true);
+              againRef.current?.focus({ preventScroll: true });
+            }}
+          />
+        </Suspense>
       ) : null}
       {show ? (
         <button type="button" className="skip" onClick={finish}>

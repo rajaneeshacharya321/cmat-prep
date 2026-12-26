@@ -14,6 +14,8 @@ export const metadata: Metadata = {
 export default function AttemptPage() {
   return (
     <>
+      <link rel="preload" href="/attempt-prefetch.js" as="script" />
+      <script async src="/attempt-prefetch.js" />
       <SiteChrome current="tests" />
       <main className="xm">
         <Suspense fallback={<p role="status">Loading your test…</p>}>

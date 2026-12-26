@@ -50,6 +50,8 @@ const deleteSchema = z.object({
     reports: count.optional(),
     // added by 20261224001000_mistake_notebooks.sql
     notebook: count.optional(),
+    // added by 20261226000100_practice_mistakes.sql
+    practice: count.optional(),
   }),
 });
 export type DeleteReceipt = z.infer<typeof deleteSchema>;

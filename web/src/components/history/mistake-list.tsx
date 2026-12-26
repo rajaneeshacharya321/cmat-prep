@@ -136,7 +136,8 @@ export function MistakeList() {
     return (
       <p>
         Nothing to go over. Questions you get wrong or leave blank in a{" "}
-        <Link href="/tests">test</Link> appear here.
+        <Link href="/tests">test</Link> or in{" "}
+        <Link href="/practice">practice</Link> appear here.
       </p>
     );
   }

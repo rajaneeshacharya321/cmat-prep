@@ -9,6 +9,7 @@ import {
   fetchEditorTest,
   fetchEditorTests,
   saveEditorTest,
+  setTestPractice,
   setTestPublished,
   type Answer,
   type EditorTest,
@@ -19,13 +20,17 @@ import { useSignedIn } from "@/lib/supabase/use-signed-in";
 const PROBLEMS: Record<string, string> = {
   not_signed_in: "Your sign-in has ended. Sign in again, then retry.",
   not_editor: "This page is for editors only.",
+  editor_mfa_required:
+    "Verify an authenticator in Account security before using editor tools.",
   not_json: "That text is not a test in JSON form.",
   bad_input: "The test was refused. Check its fields, options and answers.",
   test_has_attempts:
     "Students have started this test. Save it under a new slug.",
   test_expired: "A question in this test has expired, so it cannot go live.",
   test_published: "Withdraw the test before deleting it.",
+  test_not_published: "Publish the test before opening it for practice.",
   too_large: "The test is over 1 MB.",
+  not_set_up: "The database has not been updated for this page yet.",
   rate_limited: "Too many tries. Wait a minute, then retry.",
   network: "No connection. Check it, then retry.",
 };
@@ -147,11 +152,12 @@ export function TestManager({ accounts }: { accounts: boolean }) {
               <h2 className="font-semibold">{test.title}</h2>
               <p className="text-sm text-muted-foreground">
                 {test.slug}. {test.published ? "Published" : "Not published"}.
+                {test.inPractice ? " Open for practice." : ""}
                 Questions: {test.questions}. Minutes: {test.durationMinutes}.
                 Attempts: {test.attempts}.
                 {test.validUntil ? ` Expires ${test.validUntil}.` : ""}
               </p>
-              <div className="mt-3 flex gap-2">
+              <div className="mt-3 flex flex-wrap gap-2">
                 <Button
                   disabled={busy}
                   onClick={() =>
@@ -163,6 +169,29 @@ export function TestManager({ accounts }: { accounts: boolean }) {
                 >
                   {test.published ? "Withdraw" : "Publish"}
                 </Button>
+                {test.published && test.inPractice !== undefined ? (
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => {
+                      // Practice shows answers, so a mock test should not be opened.
+                      const open = !test.inPractice;
+                      if (
+                        !open ||
+                        window.confirm(
+                          `Open ${test.slug} for practice? Students will see its answers.`,
+                        )
+                      ) {
+                        void act(
+                          () => setTestPractice(test.slug, open),
+                          open ? "Open for practice." : "Closed for practice.",
+                        );
+                      }
+                    }}
+                  >
+                    {test.inPractice ? "Close practice" : "Open for practice"}
+                  </Button>
+                ) : null}
                 <Button
                   variant="outline"
                   disabled={busy}

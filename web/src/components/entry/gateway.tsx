@@ -46,7 +46,7 @@ export function Gateway() {
         </div>
         <div className="gate-stub">
           <p className="gate-hand">Just want to try?</p>
-          <Link className="gate-go" href="/sample">
+          <Link className="gate-go" href="/sample" prefetch={false}>
             Sit the sample test<span aria-hidden="true">&nbsp;→</span>
           </Link>
           <p className="gate-fine">

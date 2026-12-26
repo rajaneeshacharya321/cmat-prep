@@ -1,7 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  type ComponentType,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   type Attempt,
   clearAttempt,
@@ -9,6 +15,10 @@ import {
   readAttemptRaw,
   saveAttempt,
 } from "@/lib/attempt";
+
+// Everything a submitted sheet needs is imported here, not on demand: the
+// offline worker only keeps what the page names, and a mock sat without a
+// signal must still be marked and saved (tools/offline-checks.mjs).
 import { categoryResults, saveSheet, weakestCategory } from "@/lib/desk";
 import { mockFormat, totalQuestions } from "@/lib/exam-settings";
 import { isHeldMarkKey } from "@/lib/held-key";
@@ -36,11 +46,10 @@ import {
   saveSetting,
   watchSettings,
 } from "@/lib/test-settings";
-import { PaperPlane } from "../home/paper-plane";
 import { Scribble } from "../look/scribble";
-import { SoundToggle } from "../look/sound-toggle";
 import { SiteChrome } from "../look/site-chrome";
-import { Pencil } from "../look/tools";
+import { SoundToggle } from "../look/sound-toggle";
+import { TestSiteChrome } from "../look/test-site-chrome";
 import { CandidateCard } from "./candidate-card";
 import { OmrSheet } from "./omr-sheet";
 import { ScanStrip } from "./scan-strip";
@@ -49,6 +58,8 @@ import "./sample-test.css";
 import "./paper-pages.css";
 
 // AI-draft demo questions (D-018): a preview of the screen, not the real test (T-021).
+// The paper plane, the flying pencil and the maths renderer are extras, loaded
+// only when wanted: without them every question still works.
 const questions = samplePaper;
 const layout = omrLayout(mockFormat);
 const rows = rowsFor(
@@ -140,6 +151,46 @@ function TestScreen({ attempt }: { attempt: Attempt | null }) {
   } | null>(null);
   const done = submitted || left === 0;
   const blanks = sheet.answers.filter((a) => a === null).length;
+  const [PaperPlaneView, setPaperPlaneView] = useState<ComponentType<{
+    still: boolean;
+  }> | null>(null);
+  const [PencilView, setPencilView] = useState<ComponentType | null>(null);
+  const [MathTextView, setMathTextView] = useState<ComponentType<{
+    text: string;
+  }> | null>(null);
+
+  useEffect(() => {
+    if (MathTextView) return;
+    let active = true;
+    void import("@/components/content/math-text").then(({ MathText }) => {
+      if (active) setMathTextView(() => MathText);
+    });
+    return () => {
+      active = false;
+    };
+  }, [MathTextView]);
+
+  useEffect(() => {
+    if (!settings.plane || exam || PaperPlaneView) return;
+    let active = true;
+    void import("../home/paper-plane").then(({ PaperPlane }) => {
+      if (active) setPaperPlaneView(() => PaperPlane);
+    });
+    return () => {
+      active = false;
+    };
+  }, [settings.plane, exam, PaperPlaneView]);
+
+  useEffect(() => {
+    if (!settings.pencil || exam || quiet || PencilView) return;
+    let active = true;
+    void import("../look/tools").then(({ Pencil }) => {
+      if (active) setPencilView(() => Pencil);
+    });
+    return () => {
+      active = false;
+    };
+  }, [settings.pencil, exam, quiet, PencilView]);
 
   // Every submitted sheet lands on the desk, once per attempt. Not one that
   // nobody filled while the clock ran out on an open tab: that is not practice.
@@ -376,7 +427,7 @@ function TestScreen({ attempt }: { attempt: Attempt | null }) {
   const q = questions[index];
   return (
     <>
-      <SiteChrome current="sample" test>
+      <TestSiteChrome current="sample">
         <span>Sample test · demo questions</span>
         <button type="button" onClick={toggleView}>
           {switching
@@ -397,7 +448,7 @@ function TestScreen({ attempt }: { attempt: Attempt | null }) {
         <b role="timer" data-low={left <= 60}>
           {formatClock(left)}
         </b>
-      </SiteChrome>
+      </TestSiteChrome>
       <main
         className="ex"
         data-view={exam ? "exam" : "sheet"}
@@ -407,7 +458,13 @@ function TestScreen({ attempt }: { attempt: Attempt | null }) {
         {exam ? (
           <section>
             <p className="ex-meta">{`${exam ? "" : `Sheet row ${rows[index] + 1} · `}Question ${index + 1} of ${questions.length} · ${q.category}`}</p>
-            <h1>{q.prompt}</h1>
+            <h1>
+              {MathTextView ? (
+                <MathTextView text={q.prompt} />
+              ) : (
+                <span className="whitespace-pre-wrap">{q.prompt}</span>
+              )}
+            </h1>
             <div
               className="ex-options"
               role="group"
@@ -425,7 +482,11 @@ function TestScreen({ attempt }: { attempt: Attempt | null }) {
                   }
                 >
                   <i>{"ABCD"[i]}</i>
-                  {text}
+                  {MathTextView ? (
+                    <MathTextView text={text} />
+                  ) : (
+                    <span className="whitespace-pre-wrap">{text}</span>
+                  )}
                 </button>
               ))}
             </div>
@@ -480,7 +541,15 @@ function TestScreen({ attempt }: { attempt: Attempt | null }) {
                           data-current={i === index}
                         >
                           <p className="ex-meta">{`Question ${i + 1} of ${questions.length} · ${item.category}`}</p>
-                          <h2>{item.prompt}</h2>
+                          <h2>
+                            {MathTextView ? (
+                              <MathTextView text={item.prompt} />
+                            ) : (
+                              <span className="whitespace-pre-wrap">
+                                {item.prompt}
+                              </span>
+                            )}
+                          </h2>
                           <div
                             className="ex-options"
                             role="group"
@@ -513,7 +582,13 @@ function TestScreen({ attempt }: { attempt: Attempt | null }) {
                                     <Scribble key={seeds[i]} seed={seeds[i]} />
                                   )}
                                 </i>
-                                {text}
+                                {MathTextView ? (
+                                  <MathTextView text={text} />
+                                ) : (
+                                  <span className="whitespace-pre-wrap">
+                                    {text}
+                                  </span>
+                                )}
                               </button>
                             ))}
                           </div>
@@ -607,15 +682,17 @@ function TestScreen({ attempt }: { attempt: Attempt | null }) {
           <p className="ex-meta">Keys: A to D, arrows, M to mark.</p>
         </aside>
         <div className="ex-float">
-          {settings.plane && !exam && <PaperPlane still={quiet} />}
-          {settings.pencil && !exam && !quiet && (
+          {settings.plane && !exam && PaperPlaneView && (
+            <PaperPlaneView still={quiet} />
+          )}
+          {settings.pencil && !exam && !quiet && PencilView && (
             <span
               className={pencil ? "ex-pencil writing" : "ex-pencil"}
               style={pencil ? { left: pencil.x, top: pencil.y } : undefined}
               aria-hidden="true"
             >
               <span className="jiggle" key={pencil?.stroke ?? "rest"}>
-                <Pencil />
+                <PencilView />
               </span>
             </span>
           )}

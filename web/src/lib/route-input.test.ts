@@ -10,7 +10,16 @@ import {
 } from "./route-input";
 
 const ID = "3f2b8c1e-9d4a-4e7b-8a61-5c0d2e9f7a13";
-const ok = { position: 0, chosen: 2, flagged: false, seq: 1 };
+const OP = "4f2b8c1e-9d4a-4e7b-8a61-5c0d2e9f7a14";
+const ok = {
+  position: 0,
+  chosen: 2,
+  flagged: false,
+  seq: 1,
+  baseRevision: 0,
+  clientId: ID,
+  operationId: OP,
+};
 
 describe("fail", () => {
   it("builds the one error envelope", () => {
@@ -85,14 +94,30 @@ describe("readAnswers", () => {
     const body = {
       answers: [
         { ...ok, extra: "dropped" },
-        { position: 4, chosen: null, flagged: true, seq: 2 },
-        { position: 9, chosen: 3, flagged: false, seq: 0 },
+        { ...ok, position: 4, chosen: null, flagged: true, seq: 2 },
+        { ...ok, position: 9, chosen: 3, flagged: false, seq: 0 },
       ],
     };
     expect(readAnswers(body)).toEqual([
       ok,
-      { position: 4, chosen: null, flagged: true, seq: 2 },
-      { position: 9, chosen: 3, flagged: false, seq: 0 },
+      {
+        position: 4,
+        chosen: null,
+        flagged: true,
+        seq: 2,
+        baseRevision: 0,
+        clientId: ID,
+        operationId: OP,
+      },
+      {
+        position: 9,
+        chosen: 3,
+        flagged: false,
+        seq: 0,
+        baseRevision: 0,
+        clientId: ID,
+        operationId: OP,
+      },
     ]);
   });
 
@@ -105,9 +130,35 @@ describe("readAnswers", () => {
       ],
     };
     expect(readAnswers(body)).toEqual([
-      { position: 0, chosen: null, number: 7.2, flagged: false, seq: 1 },
-      { position: 1, chosen: null, number: null, flagged: false, seq: 1 },
-      { position: 2, chosen: 2, flagged: false, seq: 1 },
+      {
+        position: 0,
+        chosen: null,
+        number: 7.2,
+        flagged: false,
+        seq: 1,
+        baseRevision: 0,
+        clientId: ID,
+        operationId: OP,
+      },
+      {
+        position: 1,
+        chosen: null,
+        number: null,
+        flagged: false,
+        seq: 1,
+        baseRevision: 0,
+        clientId: ID,
+        operationId: OP,
+      },
+      {
+        position: 2,
+        chosen: 2,
+        flagged: false,
+        seq: 1,
+        baseRevision: 0,
+        clientId: ID,
+        operationId: OP,
+      },
     ]);
   });
 
@@ -187,6 +238,25 @@ describe("readAnswers", () => {
       undefined,
     ]) {
       expect(readAnswers({ answers: [{ ...ok, seq }] })).toBeNull();
+    }
+  });
+
+  it("requires a safe server revision and a client UUID", () => {
+    expect(readAnswers({ answers: [ok] })).not.toBeNull();
+    for (const baseRevision of [
+      -1,
+      1.5,
+      Number.MAX_SAFE_INTEGER + 1,
+      "0",
+      null,
+    ]) {
+      expect(readAnswers({ answers: [{ ...ok, baseRevision }] })).toBeNull();
+    }
+    for (const clientId of ["", "not-a-uuid", null, 42]) {
+      expect(readAnswers({ answers: [{ ...ok, clientId }] })).toBeNull();
+    }
+    for (const operationId of ["", "not-a-uuid", null, 42]) {
+      expect(readAnswers({ answers: [{ ...ok, operationId }] })).toBeNull();
     }
   });
 

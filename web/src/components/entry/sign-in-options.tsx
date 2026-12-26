@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent, type MouseEvent } from "react";
+import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
 
 import { callbackUrl, nextFromSearch } from "@/lib/after-sign-in";
 import { signInWithCode, type CodeResult } from "@/lib/email-code";
@@ -11,7 +11,7 @@ import {
   waitMessage,
   type Sent,
 } from "@/lib/email-resend";
-import { authConfig } from "@/lib/supabase/config";
+import { authConfig, googleAuthEnabled } from "@/lib/supabase/config";
 import { loadBrowserAuthClient } from "@/lib/supabase/session";
 import { useSignedIn } from "@/lib/supabase/use-signed-in";
 
@@ -33,6 +33,7 @@ const CODE_PROBLEMS: Record<Exclude<CodeResult, "ok">, string> = {
 // their guest address, so the desk still opens if a script fails to run.
 export function SignInOptions() {
   const signedIn = useSignedIn();
+  const showGoogle = googleAuthEnabled();
   const [showEmail, setShowEmail] = useState(false);
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
@@ -41,6 +42,16 @@ export function SignInOptions() {
   const [code, setCode] = useState("");
   const [codeProblem, setCodeProblem] = useState("");
   const [checking, setChecking] = useState(false);
+
+  // Back from Google's page can restore this one as it was left, still
+  // "sending", with the email button greyed out.
+  useEffect(() => {
+    function onShow(event: PageTransitionEvent) {
+      if (event.persisted) setStatus({ kind: "idle" });
+    }
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
 
   async function useCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -133,10 +144,11 @@ export function SignInOptions() {
   return (
     <>
       <p>
-        Sign in with Google or an email link. Your sheets are kept with your
-        account.
+        {showGoogle
+          ? "Sign in with Google or an email link. Your sheets are kept with your account."
+          : "Sign in with an email link. Your sheets are kept with your account."}
       </p>
-      <GoogleButton href="/dashboard" onClick={google} />
+      {showGoogle && <GoogleButton href="/dashboard" onClick={google} />}
       {showEmail ? (
         <form className="entry-form" onSubmit={emailLink}>
           <label htmlFor="entry-email-input">Email address</label>

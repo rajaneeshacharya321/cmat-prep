@@ -43,6 +43,14 @@ export function authConfig(): AuthConfig | null {
   });
 }
 
+// Google is a separate Supabase provider and stays hidden until the owner
+// enables it in Supabase and opts in at build time.
+export function googleAuthEnabled(
+  raw: string | undefined = process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED,
+): boolean {
+  return raw?.trim().toLowerCase() === "true";
+}
+
 // Where to go after signing in. Only a path on this site is allowed, so the
 // callback cannot be used to send someone to another address.
 //

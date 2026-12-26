@@ -11,6 +11,7 @@ import type { BookmarkPage } from "@/lib/bookmarks-api";
 import { codeOf } from "@/lib/exam-screen";
 import { historyDay as day } from "@/lib/history-dates";
 import "@/components/exam/exam.css";
+import { SavedPractice } from "./saved-practice";
 import { SavedText } from "./saved-text";
 
 type Saved = BookmarkPage["items"];
@@ -185,6 +186,7 @@ export function HistoryView() {
       {saved?.length || moreSaved ? (
         <section>
           <h2>Saved questions</h2>
+          <SavedPractice saved={saved ?? []} texts={texts} />
           <ul>
             {saved?.map((b) => (
               <li key={b.questionId} className="xm-card">

@@ -13,6 +13,7 @@ function memory(): KeyStore & { map: Map<string, string> } {
 }
 
 const change = { position: 0, chosen: 2, flagged: false, seq: 3 };
+const CLIENT = "22222222-2222-4222-8222-222222222222";
 
 describe("unsent answers", () => {
   it("keeps them per attempt and forgets them when all are sent", () => {
@@ -96,6 +97,7 @@ describe("unsent answers", () => {
     };
     const client = createAttemptClient({
       fetch: async () => ({ status: 200, json: async () => view }),
+      clientId: CLIENT,
     });
     await client.resume("a");
     client.restore([
@@ -103,7 +105,13 @@ describe("unsent answers", () => {
       { ...change, position: 1 },
       { ...change, position: 7 },
     ]);
-    expect(client.changes).toEqual([change]);
+    expect(client.changes).toMatchObject([
+      {
+        ...change,
+        baseRevision: 0,
+        clientId: CLIENT,
+      },
+    ]);
     expect(client.questions[0].chosen).toBe(2);
   });
 });

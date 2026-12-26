@@ -158,6 +158,10 @@ describe("what the database can say", () => {
       { items: "x", next: null },
       { items: [{ ...item, status: "weird" }], next: null },
       { items: [{ ...item, id: "nope" }], next: null },
+      { items: [{ ...item, total: -1 }], next: null },
+      { items: [{ ...item, total: 1.5 }], next: null },
+      { items: [{ ...item, score: Number.POSITIVE_INFINITY }], next: null },
+      { items: Array.from({ length: 101 }, () => item), next: null },
       { items: [], next: "tomorrow" },
     ]) {
       const { client } = answering({ data });

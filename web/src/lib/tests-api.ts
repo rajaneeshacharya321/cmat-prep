@@ -61,8 +61,8 @@ export async function listTests(supabase: SupabaseClient): Promise<ApiResult> {
     : { status: 200, body: list };
 }
 
-// 60 lists a minute per address, in memory and best effort, like history.
-export const testsLimiter = createLimiter(60, 60_000);
+// 600 lists a minute per address (a college lab shares one), in memory and best effort.
+export const testsLimiter = createLimiter(600, 60_000);
 
 export function testsKey(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for");

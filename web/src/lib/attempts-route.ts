@@ -27,8 +27,18 @@ export async function withStudent(
   }
   try {
     const supabase = await createServerAuthClient(config);
-    const missing = watchMissingFunctions(supabase);
+    const failed: [string, { code?: string }][] = [];
+    const missing = watchMissingFunctions(supabase, (name, error) =>
+      failed.push([name, error]),
+    );
     const { status, body } = await work(supabase);
+    // Database errors come back as values, so nothing was thrown or logged yet.
+    if (status >= 500) {
+      const requestId = request ? requestIdFrom(request) : null;
+      for (const [name, error] of failed) {
+        logServerError(`rpc:${name}`, error, { status, requestId });
+      }
+    }
     // Only a failed answer is renamed: a route that can do without the function
     // (exam settings fall back to the built-in numbers) still succeeds.
     if (status >= 500 && missing()) {
@@ -78,13 +88,15 @@ function refuse(
 type WriteGuard = { limiter: Limiter; maxBytes: number };
 
 // Write route limits (fixed one-minute windows, in memory, best effort):
-// - save answers: 500 answers fit in well under 64 KB; 120 saves a minute per
+// - save answers: 500 full answers (ids and revisions included, about 300
+//   bytes each) stay under 160 KB, see save-size.test.ts; 120 saves a minute per
 //   IP and attempt is far above a real autosave rhythm.
-// - start an attempt: the body is {"test": "<slug>"}, so 4 KB is generous; 30
-//   starts a minute per IP is far above a student opening tests.
+// - start an attempt: the body is {"test": "<slug>"}, so 4 KB is generous. A
+//   mock day starts a whole lab behind one IP at once: 300 a minute per IP.
+//   The database limits how many tests one student starts in a day.
 // - submit: no body is read, 1 KB is a ceiling; 10 a minute per IP and attempt
 //   (a student submits once, a retry after a bad connection is a few).
-export const SAVE_MAX_BYTES = 64 * 1024;
+export const SAVE_MAX_BYTES = 160 * 1024;
 export const START_MAX_BYTES = 4 * 1024;
 export const SUBMIT_MAX_BYTES = 1024;
 const saveGuard: WriteGuard = {
@@ -92,7 +104,7 @@ const saveGuard: WriteGuard = {
   maxBytes: SAVE_MAX_BYTES,
 };
 const startGuard: WriteGuard = {
-  limiter: createLimiter(30, 60_000),
+  limiter: createLimiter(300, 60_000),
   maxBytes: START_MAX_BYTES,
 };
 const submitGuard: WriteGuard = {

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import { parseSheets, readSheetsRaw, watchSheets } from "@/lib/desk";
 import { readExamDate, watchExamDate } from "@/lib/exam-date";
+import { pairedCalendarDay } from "@/lib/paired-calendar-day";
 import { buildStudyPlan, planDayLabel, planLine } from "@/lib/study-plan";
 import {
   parsePlanDone,
@@ -163,7 +164,7 @@ export function StudyPlanView() {
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-muted-foreground">
                         Day {index + 1} · {planDayLabel(day.date, now)} ·{" "}
-                        {day.date}
+                        {pairedCalendarDay(day.date) ?? day.date}
                       </p>
                       <h3 className="mt-1 text-lg font-bold">{day.category}</h3>
                       {day.extra?.length ? (

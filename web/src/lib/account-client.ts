@@ -5,10 +5,11 @@
 import { CLOSE_CONFIRMATION, DELETE_CONFIRMATION } from "./account-words";
 import { ATTEMPT_KEY } from "./attempt";
 import type { FetchLike } from "./attempt-client";
-import { OWNER_KEY } from "./browser-owner";
+import { OWNER_KEY, removeAttemptCopies } from "./browser-owner";
 import { SHEETS_KEY } from "./desk";
 import { EXAM_DATE_AT_KEY, EXAM_DATE_KEY } from "./exam-date";
 import { STUDY_PROFILE_KEY } from "./study-profile";
+import { PLAN_DONE_KEY } from "./study-plan-progress";
 import { MISTAKES_DONE_KEY, MISTAKES_KEY } from "./mistake-notebook";
 import { timedFetch } from "./timed-fetch";
 
@@ -22,6 +23,7 @@ export const LOCAL_DATA_KEYS = [
   MISTAKES_KEY,
   MISTAKES_DONE_KEY,
   STUDY_PROFILE_KEY,
+  PLAN_DONE_KEY,
   OWNER_KEY,
 ];
 
@@ -89,6 +91,11 @@ export async function closeAccount(
 }
 
 function clearLocalData(storage: () => Pick<Storage, "removeItem">): void {
+  try {
+    removeAttemptCopies(storage());
+  } catch {
+    // Storage is blocked: there is nothing kept here to clear.
+  }
   for (const key of LOCAL_DATA_KEYS) {
     try {
       storage().removeItem(key);

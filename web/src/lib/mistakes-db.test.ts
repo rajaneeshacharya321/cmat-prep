@@ -14,6 +14,10 @@ const ALICE = "00000000-0000-0000-0000-00000000000a";
 const BOB = "00000000-0000-0000-0000-00000000000b";
 const ONE = "10000000-0000-0000-0000-000000000001";
 const TWO = "10000000-0000-0000-0000-000000000002";
+const CLIENT = "30000000-0000-4000-8000-00000000000c";
+let opCounter = 1;
+const nextOp = () =>
+  `50000000-0000-4000-8000-${String(opCounter++).padStart(12, "0")}`;
 const folder = fileURLToPath(
   new URL("../../../supabase/migrations/", import.meta.url),
 );
@@ -73,7 +77,19 @@ async function take(
     "authenticated",
     user,
     "select public.save_answers($1, $2::jsonb) as out",
-    [id, JSON.stringify(answers.map((a) => ({ ...a, seq: 1 })))],
+    [
+      id,
+      JSON.stringify(
+        answers.map((a) => ({
+          ...a,
+          seq: 1,
+          flagged: false,
+          baseRevision: 0,
+          clientId: CLIENT,
+          operationId: nextOp(),
+        })),
+      ),
+    ],
   );
   await call("authenticated", user, "select public.submit_attempt($1) as out", [
     id,

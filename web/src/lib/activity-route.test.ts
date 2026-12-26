@@ -184,4 +184,26 @@ describe("readers", () => {
     expect(parseActivity({ ...activity, today: "21/12/2026" })).toBeNull();
     expect(parseActivity(activity)).toEqual(activity);
   });
+
+  it("preserves numeric bounds and strips nested fields", () => {
+    expect(
+      parseActivity({
+        ...activity,
+        days: [{ ...activity.days[0], minutes: -1 }],
+      }),
+    ).toBeNull();
+    expect(parseActivity({ ...activity, currentStreak: 1.5 })).toBeNull();
+    expect(
+      parseActivity({
+        ...activity,
+        days: Array.from({ length: 367 }, () => activity.days[0]),
+      }),
+    ).toBeNull();
+    expect(
+      parseActivity({
+        ...activity,
+        days: [{ ...activity.days[0], answerKey: "B" }],
+      }),
+    ).toEqual(activity);
+  });
 });

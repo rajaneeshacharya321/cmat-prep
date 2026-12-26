@@ -21,8 +21,13 @@ const files = readdirSync(folder)
 
 let db: PGlite;
 
-async function as(user: string | null, sql: string) {
+async function as(
+  user: string | null,
+  sql: string,
+  aal: "aal1" | "aal2" = user === EDITOR ? "aal2" : "aal1",
+) {
   await db.query("select set_config('test.uid', $1, false)", [user ?? ""]);
+  await db.query("select set_config('test.aal', $1, false)", [aal]);
   await db.exec("set role authenticated");
   try {
     const { rows } = await db.query<{ out: unknown }>(sql);
@@ -53,8 +58,11 @@ beforeAll(async () => {
     create table auth.users (id uuid primary key);
     create function auth.uid() returns uuid language sql stable
       as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+    create function auth.jwt() returns jsonb language sql stable
+      as $$ select jsonb_build_object('aal', coalesce(nullif(current_setting('test.aal', true), ''), 'aal1')) $$;
     grant usage on schema auth, public to anon, authenticated;
     grant execute on function auth.uid() to anon, authenticated;
+    grant execute on function auth.jwt() to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;
     alter default privileges in schema public grant execute on functions to anon, authenticated;
     insert into auth.users values ('${EDITOR}'), ('${ALICE}');
@@ -97,6 +105,16 @@ describe("editor_delete_test", () => {
     await expect(remove(ALICE)).rejects.toThrow("not_editor");
     await expect(remove(null)).rejects.toThrow("not_signed_in");
     expect(await left()).toBe(3);
+  });
+
+  it("requires AAL2 for an editor to delete a test", async () => {
+    await expect(
+      as(EDITOR, "select public.editor_delete_test('one') as out", "aal1"),
+    ).rejects.toThrow("editor_mfa_required");
+    await expect(remove(EDITOR)).resolves.toEqual({
+      slug: "one",
+      deleted: true,
+    });
   });
 });
 

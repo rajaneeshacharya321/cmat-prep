@@ -6,7 +6,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe("GET /api/health", () => {
+describe("/api/health", () => {
   it("answers 200 with accounts off when no settings exist", async () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "");
@@ -26,10 +26,18 @@ describe("GET /api/health", () => {
     expect(text).not.toContain("abcdefgh");
   });
 
-  it("only exports GET, so other methods get 405 from Next", () => {
+  it("answers HEAD with an empty, uncached response", async () => {
+    const res = route.HEAD();
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(await res.text()).toBe("");
+  });
+
+  it("only exports GET and HEAD, so other methods get 405 from Next", () => {
     const methods = ["POST", "PUT", "PATCH", "DELETE"];
     for (const m of methods) {
       expect(Object.keys(route)).not.toContain(m);
     }
+    expect(Object.keys(route)).toContain("HEAD");
   });
 });

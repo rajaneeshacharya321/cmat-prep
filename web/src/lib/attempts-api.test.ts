@@ -1,5 +1,5 @@
 // @vitest-environment node
-// The four attempt calls, first against a client that fails in the ways the
+// The attempt calls, first against a client that fails in the ways the
 // database does, then end to end: the real migrations in PGlite behind the same
 // functions the routes call, as a student, a stranger and a latecomer.
 import { readdirSync, readFileSync } from "node:fs";
@@ -14,6 +14,7 @@ import {
   getAttempt,
   readAnswers,
   saveAnswers,
+  setAttemptPosition,
   startAttempt,
   submitAttempt,
 } from "./attempts-api";
@@ -22,6 +23,7 @@ const ALICE = "00000000-0000-0000-0000-00000000000a";
 const BOB = "00000000-0000-0000-0000-00000000000b";
 const TEST = "10000000-0000-0000-0000-000000000001";
 const GONE = "20000000-0000-0000-0000-000000000002";
+const OP = "40000000-0000-4000-8000-000000000001";
 
 // A client whose rpc always answers with the given result.
 function answering(result: {
@@ -54,10 +56,51 @@ describe("what the routes check before asking the database", () => {
     expect((await saveAnswers(supabase, "1", { answers: [] })).status).toBe(
       404,
     );
+    expect(
+      (await setAttemptPosition(supabase, "1", { position: 0 })).status,
+    ).toBe(404);
+  });
+
+  it("validates a bounded position and drops unrelated request fields", async () => {
+    const calls: unknown[][] = [];
+    const supabase = {
+      rpc: async (...args: unknown[]) => {
+        calls.push(args);
+        return { data: { id: "x" }, error: null };
+      },
+    } as unknown as SupabaseClient;
+    for (const body of [
+      null,
+      {},
+      { position: -1 },
+      { position: 1.5 },
+      { position: 10_000 },
+      { position: "2" },
+    ]) {
+      expect((await setAttemptPosition(supabase, GONE, body)).status).toBe(400);
+    }
+    expect(
+      await setAttemptPosition(supabase, GONE, {
+        position: 2,
+        userId: BOB,
+        score: 999,
+      }),
+    ).toEqual({ status: 502, body: { error: "server_error" } });
+    expect(calls).toEqual([
+      ["set_attempt_position", { p_id: GONE, p_position: 2 }],
+    ]);
   });
 
   it("reads a list of answers and nothing else", () => {
-    const good = { position: 0, chosen: 2, flagged: false, seq: 1 };
+    const good = {
+      position: 0,
+      chosen: 2,
+      flagged: false,
+      seq: 1,
+      baseRevision: 0,
+      clientId: GONE,
+      operationId: OP,
+    };
     expect(
       readAnswers({ answers: [good, { ...good, chosen: null }] }),
     ).toHaveLength(2);
@@ -82,20 +125,59 @@ describe("what the routes check before asking the database", () => {
 
   it("drops extra fields from an answer", () => {
     const sent = readAnswers({
-      answers: [{ position: 0, chosen: 1, flagged: true, seq: 2, score: 99 }],
+      answers: [
+        {
+          position: 0,
+          chosen: 1,
+          flagged: true,
+          seq: 2,
+          score: 99,
+          baseRevision: 0,
+          clientId: GONE,
+          operationId: OP,
+        },
+      ],
     });
-    expect(sent).toEqual([{ position: 0, chosen: 1, flagged: true, seq: 2 }]);
+    expect(sent).toEqual([
+      {
+        position: 0,
+        chosen: 1,
+        flagged: true,
+        seq: 2,
+        baseRevision: 0,
+        clientId: GONE,
+        operationId: OP,
+      },
+    ]);
   });
 
   it("accepts bounded cumulative question time and rejects invalid values", () => {
     expect(
       readAnswers({
         answers: [
-          { position: 0, chosen: 1, flagged: false, seq: 1, secondsSpent: 30 },
+          {
+            position: 0,
+            chosen: 1,
+            flagged: false,
+            seq: 1,
+            secondsSpent: 30,
+            baseRevision: 0,
+            clientId: GONE,
+            operationId: OP,
+          },
         ],
       }),
     ).toEqual([
-      { position: 0, chosen: 1, flagged: false, seq: 1, secondsSpent: 30 },
+      {
+        position: 0,
+        chosen: 1,
+        flagged: false,
+        seq: 1,
+        secondsSpent: 30,
+        baseRevision: 0,
+        clientId: GONE,
+        operationId: OP,
+      },
     ]);
     for (const secondsSpent of [-1, 21_601, 1.5, "30"]) {
       expect(
@@ -165,6 +247,8 @@ const SQL: Record<string, string> = {
   get_attempt: "select public.get_attempt($1) as out",
   submit_attempt: "select public.submit_attempt($1) as out",
   save_answers: "select public.save_answers($1, $2::jsonb) as out",
+  set_attempt_position:
+    "select public.set_attempt_position($1, $2::int) as out",
 };
 
 // The Supabase client as the routes see it: rpc runs the function as `user`.
@@ -230,9 +314,70 @@ const mark = (position: number, chosen: number | null, seq: number) => ({
   chosen,
   flagged: false,
   seq,
+  baseRevision: 0,
+  clientId: GONE,
+  operationId: `50000000-0000-4000-8000-${String(position * 10000 + seq + 1).padStart(12, "0")}`,
 });
 
 describe("a whole attempt through the route functions", () => {
+  it("shares a validated current position through the authenticated attempt view", async () => {
+    const started = await startAttempt(client, "mock-1");
+    const id = body(started).id as string;
+    expect(body(started)).toMatchObject({
+      currentPosition: 0,
+      positionRevision: 0,
+    });
+
+    const moved = await setAttemptPosition(client, id, { position: 2 });
+    expect(moved.status).toBe(200);
+    expect(body(moved)).toMatchObject({
+      status: "in_progress",
+      currentPosition: 2,
+      positionRevision: 1,
+    });
+    expect(JSON.stringify(moved.body)).not.toMatch(
+      /secret|"correct"|explanation/,
+    );
+
+    const refreshed = await getAttempt(client, id);
+    expect(body(refreshed)).toMatchObject({
+      currentPosition: 2,
+      positionRevision: 1,
+    });
+    expect(
+      (await setAttemptPosition(client, id, { position: 40 })).status,
+    ).toBe(400);
+
+    user = BOB;
+    expect((await setAttemptPosition(client, id, { position: 3 })).status).toBe(
+      404,
+    );
+    user = ALICE;
+    expect(body(await getAttempt(client, id)).currentPosition).toBe(2);
+  });
+
+  it("does not move the cursor after submit and expires before accepting a late move", async () => {
+    const id = body(await startAttempt(client, "mock-1")).id as string;
+    await setAttemptPosition(client, id, { position: 1 });
+    await submitAttempt(client, id);
+    const closed = await setAttemptPosition(client, id, { position: 3 });
+    expect(body(closed)).toMatchObject({
+      status: "submitted",
+      currentPosition: 1,
+    });
+
+    const second = body(await startAttempt(client, "mock-1")).id as string;
+    await db.query(
+      "update public.attempts set ends_at = now() - interval '10 minutes' where id = $1",
+      [second],
+    );
+    const expired = await setAttemptPosition(client, second, { position: 2 });
+    expect(body(expired)).toMatchObject({
+      status: "expired",
+      currentPosition: 0,
+    });
+  });
+
   it("starts, saves, submits and shows the review with the score", async () => {
     const started = await startAttempt(client, "mock-1");
     expect(started.status).toBe(200);
@@ -246,9 +391,36 @@ describe("a whole attempt through the route functions", () => {
     const saved = await saveAnswers(client, id, {
       answers: [mark(0, 0, 1), mark(1, 1, 2), mark(2, 0, 3)],
     });
-    expect(saved).toEqual({
+    expect(saved).toMatchObject({
       status: 200,
-      body: { saved: true, status: "in_progress" },
+      body: {
+        saved: true,
+        status: "in_progress",
+        accepted: [
+          {
+            position: 0,
+            seq: 1,
+            revision: 1,
+            acceptedRevision: 1,
+            currentSeq: 1,
+          },
+          {
+            position: 1,
+            seq: 2,
+            revision: 1,
+            acceptedRevision: 1,
+            currentSeq: 2,
+          },
+          {
+            position: 2,
+            seq: 3,
+            revision: 1,
+            acceptedRevision: 1,
+            currentSeq: 3,
+          },
+        ],
+        conflicts: [],
+      },
     });
 
     const done = await submitAttempt(client, id);
@@ -285,7 +457,12 @@ describe("a whole attempt through the route functions", () => {
     const late = await saveAnswers(client, id, { answers: [mark(0, 0, 9)] });
     expect(late).toEqual({
       status: 200,
-      body: { saved: false, status: "submitted" },
+      body: {
+        saved: false,
+        status: "submitted",
+        accepted: [],
+        conflicts: [],
+      },
     });
   });
 
@@ -306,6 +483,9 @@ describe("a whole attempt through the route functions", () => {
     user = null;
     expect((await startAttempt(client, "mock-1")).status).toBe(401);
     expect((await getAttempt(client, id)).status).toBe(401);
+    expect((await setAttemptPosition(client, id, { position: 1 })).status).toBe(
+      401,
+    );
     user = BOB;
     expect((await getAttempt(client, id)).status).toBe(404);
     expect((await submitAttempt(client, id)).status).toBe(404);

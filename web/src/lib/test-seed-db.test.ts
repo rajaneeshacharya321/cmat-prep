@@ -11,6 +11,7 @@ import { goodChoice, goodNumeric, goodPassageSet } from "./question-fixtures";
 import { planSeed, seedSql } from "./test-seed";
 
 const ALICE = "00000000-0000-0000-0000-00000000000a";
+const CLIENT = "30000000-0000-4000-8000-00000000000f";
 const folder = fileURLToPath(
   new URL("../../../supabase/migrations/", import.meta.url),
 );
@@ -111,9 +112,33 @@ describe("content:seed SQL in a real database", () => {
     await asAlice("select public.save_answers($1, $2::jsonb) as out", [
       started.id,
       JSON.stringify([
-        { position: 0, chosen: keys[0], seq: 1 },
-        { position: 1, chosen: keys[1], seq: 1 },
-        { position: 2, chosen: (keys[2] + 1) % 4, seq: 1 },
+        {
+          position: 0,
+          chosen: keys[0],
+          seq: 1,
+          flagged: false,
+          baseRevision: 0,
+          clientId: CLIENT,
+          operationId: "60000000-0000-4000-8000-000000000001",
+        },
+        {
+          position: 1,
+          chosen: keys[1],
+          seq: 1,
+          flagged: false,
+          baseRevision: 0,
+          clientId: CLIENT,
+          operationId: "60000000-0000-4000-8000-000000000002",
+        },
+        {
+          position: 2,
+          chosen: (keys[2] + 1) % 4,
+          seq: 1,
+          flagged: false,
+          baseRevision: 0,
+          clientId: CLIENT,
+          operationId: "60000000-0000-4000-8000-000000000003",
+        },
       ]),
     ]);
     const done = await asAlice<View>(
@@ -152,8 +177,24 @@ describe("content:seed SQL in a real database", () => {
     await asAlice("select public.save_answers($1, $2::jsonb) as out", [
       started.id,
       JSON.stringify([
-        { position: 0, chosen: keyed.rows[0].correct, seq: 1 },
-        { position: 1, number: 2.01, seq: 1 },
+        {
+          position: 0,
+          chosen: keyed.rows[0].correct,
+          seq: 1,
+          flagged: false,
+          baseRevision: 0,
+          clientId: CLIENT,
+          operationId: "60000000-0000-4000-8000-000000000004",
+        },
+        {
+          position: 1,
+          number: 2.01,
+          seq: 1,
+          flagged: false,
+          baseRevision: 0,
+          clientId: CLIENT,
+          operationId: "60000000-0000-4000-8000-000000000005",
+        },
       ]),
     ]);
     const done = await asAlice<View>(

@@ -173,6 +173,15 @@ export function ScanStrip({
     later(650, () => window.scrollTo({ top: 0, behavior: scrollBehavior() }));
   }, [clear, later]);
 
+  // Submit and Skip both leave the page when the sheet is checked. Without this
+  // the keyboard and screen readers are dropped back at the start of the page.
+  useEffect(() => {
+    if (phase !== "done") return;
+    const active = document.activeElement;
+    if (!active || active === document.body)
+      stripRef.current?.focus({ preventScroll: true });
+  }, [phase]);
+
   // The show. With the red pen off, the marks appear together after the scan
   // and the stamp lands right behind them (D-039).
   useEffect(() => {
@@ -356,6 +365,7 @@ export function ScanStrip({
           quiet && "still",
         )}
         data-phase={phase}
+        tabIndex={-1}
         aria-label="Your sample test, checked"
         onClick={show ? finish : undefined}
       >

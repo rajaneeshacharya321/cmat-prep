@@ -31,10 +31,14 @@
 
 /* nothing but the sheet while the show runs */
 .ex :is(.ex-result, .ex-after) {
-  transition: opacity 0.3s;
+  transition:
+    opacity 0.3s,
+    visibility 0.3s;
 }
 
+/* hidden, not only see-through: Tab must not reach what nobody can see */
 .ex:has(.ex-strip.lifted) :is(.ex-result, .ex-after) {
+  visibility: hidden;
   opacity: 0;
   pointer-events: none;
 }
@@ -463,7 +467,7 @@
   padding: 0 20px;
   border: 2px solid #fff;
   border-radius: 999px;
-  background: rgb(0 0 0 / 45%);
+  background: rgb(0 0 0 / 65%);
   color: #fff;
   font-weight: 700;
 }
@@ -629,4 +633,9 @@
    and stay out (T-159) */
 .ex[data-view="sheet"] {
   overflow-x: clip;
+}
+
+/* focused by script when the check ends; a ring round the whole sheet says nothing */
+.ex .ex-strip:focus {
+  outline: none;
 }

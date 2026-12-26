@@ -1,7 +1,8 @@
-"use client";
+﻿"use client";
 
 import { type CSSProperties, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+
 import { DAILY_GOAL, saveSheet, type Sheet, todayCount } from "@/lib/desk";
 import { readExamDate, watchExamDate } from "@/lib/exam-date";
 import { saveAnswers } from "@/lib/mistake-notebook";
@@ -13,7 +14,8 @@ import {
   watchStudyProfile,
 } from "@/lib/study-profile";
 import { buildStudyPlan, planDayLabel, planLine } from "@/lib/study-plan";
-import { practiceSheet } from "@/lib/topic-practice";
+import { practiceRunSheet } from "@/lib/topic-practice";
+
 import { Question } from "./question";
 
 const categories = Array.from(new Set(samplePaper.map((q) => q.category)));
@@ -25,6 +27,7 @@ type Run = {
   index: number;
   picked: number | null;
   right: number;
+  answers: number[];
   // False once something could not be saved.
   kept: boolean;
 };
@@ -32,28 +35,50 @@ type Run = {
 // Outside the component: these read the clock or the dice at the click.
 function start(category: string): Run {
   const items = pickPractice(pool, { kind: "topic", category }, DAILY_GOAL);
-  return { category, items, index: 0, picked: null, right: 0, kept: true };
+  return {
+    category,
+    items,
+    index: 0,
+    picked: null,
+    right: 0,
+    answers: [],
+    kept: true,
+  };
+}
+
+function startMixed(): Run {
+  const items = pickPractice(pool, { kind: "mixed" }, DAILY_GOAL);
+  return {
+    category: "Mixed",
+    items,
+    index: 0,
+    picked: null,
+    right: 0,
+    answers: [],
+    kept: true,
+  };
 }
 
 function pick(run: Run, picked: number): Run {
   const item = run.items[run.index];
   const correct = picked === item.answer;
   const right = run.right + (correct ? 1 : 0);
+  const answers = [...run.answers, picked];
   // Each miss is kept at once, so leaving halfway loses none.
   let kept = saveAnswers(
     [{ id: item.id, category: item.category, correct }],
     Date.now(),
   );
   if (run.index === run.items.length - 1) {
-    const sheet = practiceSheet(
+    const sheet = practiceRunSheet(
       run.category,
-      right,
-      run.items.length,
+      run.items,
+      answers,
       Date.now(),
     );
     kept = saveSheet(sheet) && kept;
   }
-  return { ...run, picked, right, kept: kept && run.kept };
+  return { ...run, picked, right, answers, kept: kept && run.kept };
 }
 
 // The study plan (T-073): rebuilt from the sheets and the exam date each time.
@@ -111,7 +136,7 @@ export function PlanCard({ sheets, now }: { sheets: Sheet[]; now: number }) {
           View full plan
         </Link>
       </p>
-      {run === null && topics.length > 0 && (
+      {run === null && pool.length > 0 && (
         <p className="desk-row">
           {topics.map((topic) => (
             <button
@@ -123,6 +148,13 @@ export function PlanCard({ sheets, now }: { sheets: Sheet[]; now: number }) {
               {`Practise ${topic} now`}
             </button>
           ))}
+          <button
+            type="button"
+            className="desk-btn"
+            onClick={() => setRun(startMixed())}
+          >
+            Practise mixed questions now
+          </button>
         </p>
       )}
       {run && (

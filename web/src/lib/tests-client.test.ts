@@ -25,6 +25,16 @@ describe("fetchTests", () => {
     });
   });
 
+  it("does not retry when the test catalogue has not been deployed", async () => {
+    await expect(
+      fetchTests(answer(503, { error: "not_set_up" })),
+    ).rejects.toMatchObject({
+      code: "not_set_up",
+      status: 503,
+      retryable: false,
+    });
+  });
+
   it("treats an odd answer as a server fault", async () => {
     await expect(fetchTests(answer(200, {}))).rejects.toBeInstanceOf(
       TestsError,

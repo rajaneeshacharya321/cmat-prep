@@ -7,9 +7,8 @@
 // fields, so an extra field from the server never reaches the browser.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { z } from "zod";
 
-import { ATTEMPT_STATUSES } from "./attempt-run";
+import type { AttemptStatus } from "./attempt-run";
 import type { ApiResult } from "./attempts-api";
 import { createLimiter } from "./rate-limit";
 
@@ -26,32 +25,93 @@ const reply = (status: number, error: string): ApiResult => ({
 // database id made by hand (or by a test) need not have.
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const itemSchema = z.object({
-  id: z.string().regex(ID),
-  test: z.string(),
-  title: z.string(),
-  status: z.enum(ATTEMPT_STATUSES),
-  startedAt: z.string(),
-  submittedAt: z.string().nullable(),
-  score: z.number().nullable(),
-  total: z.number().int().min(0).nullable(),
-});
+// Keep this list aligned with AttemptStatus without importing attempt-run at
+// runtime: that module contains the heavier attempt response parser.
+const HISTORY_STATUSES = [
+  "in_progress",
+  "submitted",
+  "expired",
+] as const satisfies readonly AttemptStatus[];
+
+export type HistoryItem = {
+  id: string;
+  test: string;
+  title: string;
+  status: AttemptStatus;
+  startedAt: string;
+  submittedAt: string | null;
+  score: number | null;
+  total: number | null;
+};
 
 // The "next" cursor is UTC text with microseconds, as the database writes it.
 // Only that shape is accepted back, so nothing odd reaches the function (and a
 // "+00:00" offset, which a query string would turn into a space, never occurs).
 export const CURSOR = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
 
-const pageSchema = z.object({
-  items: z.array(itemSchema).max(HISTORY_MAX_LIMIT),
-  next: z.string().regex(CURSOR).nullable(),
-});
-export type HistoryItem = z.infer<typeof itemSchema>;
-export type HistoryPage = z.infer<typeof pageSchema>;
+export type HistoryPage = { items: HistoryItem[]; next: string | null };
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isAttemptStatus = (value: unknown): value is AttemptStatus =>
+  typeof value === "string" &&
+  (HISTORY_STATUSES as readonly string[]).includes(value);
+
+const isNullableString = (value: unknown): value is string | null =>
+  value === null || typeof value === "string";
+
+const isNullableNumber = (value: unknown): value is number | null =>
+  value === null || (typeof value === "number" && Number.isFinite(value));
+
+const isNullableCount = (value: unknown): value is number | null =>
+  value === null ||
+  (typeof value === "number" && Number.isInteger(value) && value >= 0);
 
 export function parseHistory(raw: unknown): HistoryPage | null {
-  const parsed = pageSchema.safeParse(raw);
-  return parsed.success ? parsed.data : null;
+  if (
+    !isRecord(raw) ||
+    !Array.isArray(raw.items) ||
+    raw.items.length > HISTORY_MAX_LIMIT ||
+    !(
+      raw.next === null ||
+      (typeof raw.next === "string" && CURSOR.test(raw.next))
+    )
+  ) {
+    return null;
+  }
+
+  const items: HistoryItem[] = [];
+  for (const value of raw.items) {
+    if (
+      !isRecord(value) ||
+      typeof value.id !== "string" ||
+      !ID.test(value.id) ||
+      typeof value.test !== "string" ||
+      typeof value.title !== "string" ||
+      !isAttemptStatus(value.status) ||
+      typeof value.startedAt !== "string" ||
+      !isNullableString(value.submittedAt) ||
+      !isNullableNumber(value.score) ||
+      !isNullableCount(value.total)
+    ) {
+      return null;
+    }
+
+    items.push({
+      id: value.id,
+      test: value.test,
+      title: value.title,
+      status: value.status,
+      startedAt: value.startedAt,
+      submittedAt: value.submittedAt,
+      score: value.score,
+      total: value.total,
+    });
+  }
+
+  // Rebuild each row so unknown database fields (including keys) are discarded.
+  return { items, next: raw.next };
 }
 
 // ?limit= is a whole number from 1 to 100 (default 20). Text such as "5abc",

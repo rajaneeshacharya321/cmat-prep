@@ -14,11 +14,13 @@ export const editorWriteGuard = {
 const FAULTS: Record<string, number> = {
   not_signed_in: 401,
   not_editor: 403,
+  editor_mfa_required: 403,
   not_found: 404,
   bad_input: 400,
   test_has_attempts: 409,
   test_expired: 409,
   test_published: 409,
+  test_not_published: 409,
   too_many_notices: 409,
 };
 
@@ -70,6 +72,14 @@ export async function changeTest(
   slug: string,
   body: unknown,
 ) {
+  const inPractice = asObject(body)?.inPractice;
+  if (typeof inPractice === "boolean") {
+    if (!isSlug(slug)) return fail(404, "not_found");
+    return run(supabase, "editor_set_practice", {
+      p_slug: slug,
+      p_on: inPractice,
+    });
+  }
   if (asObject(body)?.delete !== true)
     return setPublished(supabase, slug, body);
   if (!isSlug(slug)) return fail(404, "not_found");

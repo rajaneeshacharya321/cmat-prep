@@ -1,16 +1,67 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { markOf } from "@/lib/attempt-marks";
 import type { AttemptQuestion, AttemptView } from "@/lib/attempt-run";
 import { loadBookmarks } from "@/lib/bookmark-client";
 import { formatClock, parseExplanation } from "@/lib/exam-screen";
 import { sectionResultRows } from "@/lib/review-summary";
+import { slowAnswers } from "@/lib/slow-answers";
 import { QuestionActions } from "./question-actions";
+
+const MathText = dynamic(() =>
+  import("@/components/content/math-text").then((module) => module.MathText),
+);
 
 const LETTERS = ["A", "B", "C", "D"];
 const WORDS = { right: "Right", wrong: "Wrong", blank: "Not answered" };
+
+type ReviewExplanation = NonNullable<ReturnType<typeof parseExplanation>>;
+
+function ReviewDetails({ why }: { why: ReviewExplanation }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>Explanation</summary>
+      {open ? (
+        <>
+          <p>
+            <ReviewText text={why.answer_line} />
+          </p>
+          <ul>
+            {why.method.map((step, i) => (
+              <li key={i}>
+                <ReviewText text={step} />
+              </li>
+            ))}
+          </ul>
+          {why.shortcut ? (
+            <p>
+              Shortcut: <ReviewText text={why.shortcut} />
+            </p>
+          ) : null}
+          {why.trap ? (
+            <p>
+              Watch for: <ReviewText text={why.trap} />
+            </p>
+          ) : null}
+        </>
+      ) : null}
+    </details>
+  );
+}
+
+function ReviewText({ text }: { text: string }) {
+  // Most questions are plain text. Avoid loading the KaTeX chunk unless this
+  // particular string contains an explicit math delimiter.
+  return text.includes("\\(") || text.includes("\\[") ? (
+    <MathText text={text} />
+  ) : (
+    <span className="whitespace-pre-wrap">{text}</span>
+  );
+}
 
 // "4.5 units (0.1 either way counts)". A wrong-looking answer can be inside the
 // margin, so the margin is shown.
@@ -30,15 +81,18 @@ export function AttemptReview({ view }: { view: AttemptView }) {
     let live = true;
     async function load() {
       let before: string | null = null;
+      const loaded = new Set<string>();
       do {
         const page = await loadBookmarks(before);
-        if (!live || !page.ok) return;
-        setSaved(
-          (all) =>
-            new Set([...all, ...page.value.items.map((b) => b.questionId)]),
-        );
+        if (!live) return;
+        if (!page.ok) break;
+        for (const bookmark of page.value.items) {
+          loaded.add(bookmark.questionId);
+        }
         before = page.value.next;
       } while (before !== null);
+      // Merged, so a question saved while the list was loading stays marked.
+      if (live && loaded.size) setSaved((all) => new Set([...all, ...loaded]));
     }
     void load();
     return () => {
@@ -72,6 +126,7 @@ export function AttemptReview({ view }: { view: AttemptView }) {
   );
   const named = (index: number | null | undefined) =>
     index == null ? "none" : LETTERS[index];
+  const slow = view.timingTracked ? slowAnswers(view) : null;
   return (
     <>
       {view.status === "expired" ? <p>Time ran out on this attempt.</p> : null}
@@ -102,15 +157,30 @@ export function AttemptReview({ view }: { view: AttemptView }) {
             Per-question time was not recorded for this attempt.
           </p>
         ) : null}
+        {slow?.numbers.length ? (
+          <p>
+            Slow ones (over one and a half times the {formatClock(slow.each)}{" "}
+            the test allows for each):{" "}
+            {slow.numbers.map((number) => (
+              <a key={number} className="mr-3" href={`#question-${number}`}>
+                Question {number}
+              </a>
+            ))}
+          </p>
+        ) : null}
       </div>
       <ol>
         {view.questions.map((q, index) => {
           const outcome = markOf(q);
           const why = parseExplanation(q.explanation);
           return (
-            <li key={q.position} className="xm-card">
+            <li
+              key={q.position}
+              id={`question-${index + 1}`}
+              className="xm-card"
+            >
               <p className="xm-stem">
-                {index + 1}. {q.stem}
+                {index + 1}. <ReviewText text={q.stem} />
               </p>
               {view.timingTracked ? (
                 <p className="text-sm text-muted-foreground">
@@ -121,7 +191,7 @@ export function AttemptReview({ view }: { view: AttemptView }) {
                 <ul>
                   {q.options.map((option, i) => (
                     <li key={i}>
-                      {LETTERS[i]}. {option}
+                      {LETTERS[i]}. <ReviewText text={option} />
                     </li>
                   ))}
                 </ul>
@@ -133,19 +203,7 @@ export function AttemptReview({ view }: { view: AttemptView }) {
                 Correct:{" "}
                 {q.kind === "numeric" ? numberKey(q) : named(q.correct)}.
               </p>
-              {why ? (
-                <details>
-                  <summary>Explanation</summary>
-                  <p>{why.answer_line}</p>
-                  <ul>
-                    {why.method.map((step, i) => (
-                      <li key={i}>{step}</li>
-                    ))}
-                  </ul>
-                  {why.shortcut ? <p>Shortcut: {why.shortcut}</p> : null}
-                  {why.trap ? <p>Watch for: {why.trap}</p> : null}
-                </details>
-              ) : null}
+              {why ? <ReviewDetails why={why} /> : null}
               {q.questionId ? (
                 <QuestionActions
                   questionId={q.questionId}
@@ -160,7 +218,9 @@ export function AttemptReview({ view }: { view: AttemptView }) {
         })}
       </ol>
       <p>
-        <Link href="/tests">Back to the tests</Link>
+        <Link href="/tests" prefetch={false}>
+          Back to the tests
+        </Link>
       </p>
     </>
   );

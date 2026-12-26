@@ -404,6 +404,7 @@ describe("delete_my_data", () => {
         bookmarks: 1,
         reports: 1,
         notebook: 1,
+        practice: 0,
       },
     });
     expect(await count("sheets", ALICE)).toBe(0);
@@ -434,6 +435,7 @@ describe("delete_my_data", () => {
         bookmarks: 0,
         reports: 0,
         notebook: 0,
+        practice: 0,
       },
     });
     expect(await count("sheets", BOB)).toBe(2);
@@ -450,6 +452,7 @@ describe("delete_my_data", () => {
         bookmarks: 0,
         reports: 0,
         notebook: 0,
+        practice: 0,
       },
     });
     expect(await count("sheets", ALICE)).toBe(3);

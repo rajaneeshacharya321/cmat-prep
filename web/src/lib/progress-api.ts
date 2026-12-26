@@ -1,34 +1,13 @@
-// Right, wrong and blank per section over finished tests (SQL in
-// 20261224000700_section_progress.sql). Plain functions over a Supabase client.
+// Account-scoped section accuracy and time summaries. Plain functions over a
+// Supabase client; the browser only receives validated aggregate data.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { z } from "zod";
 
 import type { ApiResult } from "./attempts-api";
 import { createLimiter } from "./rate-limit";
-
-const count = z.number().int().min(0);
-
-const sectionSchema = z.object({
-  section: z.string(),
-  total: count,
-  correct: count,
-  wrong: count,
-  blank: count,
-  recentTotal: count,
-  recentCorrect: count,
-});
-
-const progressSchema = z.object({
-  attempts: count,
-  sections: z.array(sectionSchema).max(100),
-});
-export type Progress = z.infer<typeof progressSchema>;
-
-export function parseProgress(raw: unknown): Progress | null {
-  const parsed = progressSchema.safeParse(raw);
-  return parsed.success ? parsed.data : null;
-}
+import { parseProgress } from "./progress-contract";
+export { parseProgress } from "./progress-contract";
+export type { Progress } from "./progress-contract";
 
 const reply = (status: number, error: string): ApiResult => ({
   status,
@@ -47,9 +26,15 @@ function fault(error: { message?: string; code?: string }): ApiResult {
 export async function getProgress(
   supabase: SupabaseClient,
 ): Promise<ApiResult> {
-  const { data, error } = await supabase.rpc("my_section_progress");
-  if (error) return fault(error);
-  const progress = parseProgress(data);
+  const [sectionResult, timingResult] = await Promise.all([
+    supabase.rpc("my_section_progress"),
+    supabase.rpc("my_section_timing"),
+  ]);
+  if (sectionResult.error) return fault(sectionResult.error);
+  if (timingResult.error) return fault(timingResult.error);
+  const progress = parseProgress(
+    Object.assign({}, sectionResult.data, { timing: timingResult.data }),
+  );
   return progress === null
     ? reply(502, "server_error")
     : { status: 200, body: progress };

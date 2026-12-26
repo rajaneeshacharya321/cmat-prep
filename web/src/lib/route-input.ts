@@ -44,6 +44,13 @@ const wholeNumber = (value: unknown, max: number): value is number =>
 const typedNumber = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && Math.abs(value) < 1e15;
 
+// A shared question cursor position, or null for malformed input.
+export function readPosition(body: unknown): number | null {
+  if (typeof body !== "object" || body === null) return null;
+  const position = (body as { position?: unknown }).position;
+  return wholeNumber(position, MAX_POSITION) ? position : null;
+}
+
 // The answers of a save call, or null when the body is not a list of them.
 // `number` is the typed answer of a numeric question. It is optional, and the
 // database decides whether it fits the question (a number for a four-option
@@ -55,10 +62,21 @@ export function readAnswers(body: unknown): AnswerChange[] | null {
   const out: AnswerChange[] = [];
   for (const item of list) {
     if (typeof item !== "object" || item === null) return null;
-    const { position, chosen, flagged, seq, number, secondsSpent } =
-      item as Record<string, unknown>;
+    const {
+      position,
+      chosen,
+      flagged,
+      seq,
+      number,
+      secondsSpent,
+      baseRevision,
+      clientId,
+      operationId,
+    } = item as Record<string, unknown>;
     if (!wholeNumber(position, MAX_POSITION)) return null;
     if (!wholeNumber(seq, Number.MAX_SAFE_INTEGER)) return null;
+    if (!wholeNumber(baseRevision, Number.MAX_SAFE_INTEGER)) return null;
+    if (!isUuid(clientId) || !isUuid(operationId)) return null;
     if (typeof flagged !== "boolean") return null;
     if (chosen !== null && !wholeNumber(chosen, 3)) return null;
     if (number !== undefined && number !== null && !typedNumber(number)) {
@@ -77,6 +95,9 @@ export function readAnswers(body: unknown): AnswerChange[] | null {
       ...(secondsSpent === undefined ? {} : { secondsSpent }),
       flagged,
       seq,
+      baseRevision,
+      clientId,
+      operationId,
     });
   }
   return out;

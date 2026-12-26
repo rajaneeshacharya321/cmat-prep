@@ -55,12 +55,14 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 const STUDENT = "00000000-0000-0000-0000-00000000000a";
+const CLIENT = "30000000-0000-4000-8000-000000000011";
 const folder = fileURLToPath(
   new URL("../../../supabase/migrations/", import.meta.url),
 );
 
 let db: PGlite;
 let signedIn = true;
+let assurance: "aal1" | "aal2" = "aal1";
 
 type Signature = { names: string[]; types: string[]; rows: boolean };
 
@@ -101,6 +103,7 @@ async function rpc(name: string, args: Record<string, unknown> = {}) {
   await db.query("select set_config('test.uid', $1, false)", [
     signedIn ? STUDENT : "",
   ]);
+  await db.query("select set_config('test.aal', $1, false)", [assurance]);
   await db.exec(`set role ${signedIn ? "authenticated" : "anon"}`);
   try {
     const { rows } = await db.query<Record<string, unknown>>(
@@ -128,8 +131,11 @@ beforeAll(async () => {
     create table auth.users (id uuid primary key);
     create function auth.uid() returns uuid language sql stable
       as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+    create function auth.jwt() returns jsonb language sql stable
+      as $$ select jsonb_build_object('aal', coalesce(nullif(current_setting('test.aal', true), ''), 'aal1')) $$;
     grant usage on schema auth, public to anon, authenticated;
     grant execute on function auth.uid() to anon, authenticated;
+    grant execute on function auth.jwt() to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;
     alter default privileges in schema public grant execute on functions to anon, authenticated;
     insert into auth.users values ('${STUDENT}');
@@ -188,8 +194,26 @@ describe("a signed-in student's journey", () => {
       saveAnswers(
         post(`/api/attempts/${id}/answers`, {
           answers: [
-            { position: 0, chosen: 1, flagged: true, seq: 1, secondsSpent: 4 },
-            { position: 1, chosen: null, number: 7, flagged: false, seq: 2 },
+            {
+              position: 0,
+              chosen: 1,
+              flagged: true,
+              seq: 1,
+              secondsSpent: 4,
+              baseRevision: 0,
+              clientId: CLIENT,
+              operationId: "80000000-0000-4000-8000-000000000001",
+            },
+            {
+              position: 1,
+              chosen: null,
+              number: 7,
+              flagged: false,
+              seq: 2,
+              baseRevision: 0,
+              clientId: CLIENT,
+              operationId: "80000000-0000-4000-8000-000000000002",
+            },
           ],
         }),
         withId(id),
@@ -282,6 +306,7 @@ describe("an editor's journey", () => {
   });
 
   it("writes, publishes, reviews and removes a test", async () => {
+    assurance = "aal2";
     await db.exec(`insert into public.editors values ('${STUDENT}')`);
     const test = {
       slug: "ed-1",
@@ -319,6 +344,7 @@ describe("an editor's journey", () => {
   });
 
   it("handles a question report", async () => {
+    assurance = "aal2";
     await db.exec(`insert into public.question_reports (user_id, question_id, kind)
       values ('${STUDENT}', 'q-0', 'typo')`);
     const open = await ok(reports(get("/api/editor/reports")), "reports");
@@ -332,6 +358,7 @@ describe("an editor's journey", () => {
   });
 
   it("publishes a notice that visitors see, then removes it", async () => {
+    assurance = "aal2";
     const saved = await ok(
       changeNotice(
         post("/api/editor/notices", {

@@ -36,31 +36,52 @@ export function QuestionActions({
   saved: boolean;
   onSaved: (questionId: string, on: boolean) => void;
 }) {
-  const [kind, setKind] = useState<ReportKind>("wrong_answer");
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const [action, setAction] = useState<{
+    kind: ReportKind;
+    note: string;
+    busy: boolean;
+    message: string;
+  }>({
+    kind: "wrong_answer",
+    note: "",
+    busy: false,
+    message: "",
+  });
+  const [reportOpen, setReportOpen] = useState(false);
+  const { kind, note, busy, message } = action;
 
   async function save() {
-    setBusy(true);
-    setMessage("");
+    setAction((previous) => ({ ...previous, busy: true, message: "" }));
     const result = await toggleBookmark(questionId, !saved);
-    if (result.ok) onSaved(questionId, result.value.bookmarked);
-    else setMessage(SAVE_FAILED[result.error] ?? "Not saved. Try again.");
-    setBusy(false);
+    if (result.ok) {
+      onSaved(questionId, result.value.bookmarked);
+      setAction((previous) => ({ ...previous, busy: false }));
+    } else {
+      setAction((previous) => ({
+        ...previous,
+        busy: false,
+        message: SAVE_FAILED[result.error] ?? "Not saved. Try again.",
+      }));
+    }
   }
 
   async function report() {
-    setBusy(true);
-    setMessage("");
+    setAction((previous) => ({ ...previous, busy: true, message: "" }));
     const result = await sendReport({ questionId, attemptId, kind, note });
     if (result.ok) {
-      setNote("");
-      setMessage("Report sent. Thank you.");
+      setAction((previous) => ({
+        ...previous,
+        note: "",
+        busy: false,
+        message: "Report sent. Thank you.",
+      }));
     } else {
-      setMessage(REPORT_FAILED[result.error] ?? "Not sent. Try again.");
+      setAction((previous) => ({
+        ...previous,
+        busy: false,
+        message: REPORT_FAILED[result.error] ?? "Not sent. Try again.",
+      }));
     }
-    setBusy(false);
   }
 
   return (
@@ -71,40 +92,53 @@ export function QuestionActions({
           <span className="sr-only"> {number}</span>
         </button>
       </div>
-      <details>
+      <details onToggle={(event) => setReportOpen(event.currentTarget.open)}>
         <summary>
           Report a problem
           <span className="sr-only"> with question {number}</span>
         </summary>
-        <div className="xm-row">
-          <label>
-            What is wrong{" "}
-            <select
-              className="xm-number"
-              value={kind}
-              onChange={(e) => setKind(e.target.value as ReportKind)}
-            >
-              {Object.entries(KINDS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Note (optional){" "}
-            <input
-              className="xm-number"
-              value={note}
-              maxLength={1000}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </label>
-          <button type="button" disabled={busy} onClick={report}>
-            Send report
-          </button>
-        </div>
+        {reportOpen ? (
+          <div className="xm-row">
+            <label>
+              What is wrong{" "}
+              <select
+                className="xm-number"
+                value={kind}
+                onChange={(e) =>
+                  setAction((previous) => ({
+                    ...previous,
+                    kind: e.target.value as ReportKind,
+                  }))
+                }
+              >
+                {Object.entries(KINDS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Note (optional){" "}
+              <input
+                className="xm-number"
+                value={note}
+                maxLength={1000}
+                onChange={(e) =>
+                  setAction((previous) => ({
+                    ...previous,
+                    note: e.target.value,
+                  }))
+                }
+              />
+            </label>
+            <button type="button" disabled={busy} onClick={report}>
+              Send report
+            </button>
+          </div>
+        ) : null}
       </details>
+      {/* Always on the page: a status added with its text may not be read out. */}
       <p role="status">{message}</p>
     </>
   );

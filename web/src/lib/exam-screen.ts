@@ -55,6 +55,8 @@ const MESSAGES: Record<string, string> = {
   test_expired: "This test is being updated. Try another one for now.",
   too_many_attempts:
     "You have started 50 tests in the last 24 hours. Try again tomorrow.",
+  too_many_operations:
+    "No more changes can be saved for this attempt. Submit to keep what is saved.",
   rate_limited: "Too many requests. Wait a moment, then try again.",
   offline: "No connection. Check your internet, then try again.",
   network: "No connection. Check your internet, then try again.",
@@ -62,6 +64,10 @@ const MESSAGES: Record<string, string> = {
 
 export function errorMessage(code: string): string {
   return MESSAGES[code] ?? "Something went wrong. Try again.";
+}
+
+export function isRetryableProblem(code: string): boolean {
+  return code !== "accounts_off" && code !== "not_set_up";
 }
 
 // The code an API client put on its error, without loading the client to ask.

@@ -21,7 +21,7 @@ import {
   weakSpots,
   weekDays,
 } from "@/lib/desk";
-import { categoryTrends, trendWords } from "@/lib/progress-trend";
+import { categoryTrends, trendWords, weekShares } from "@/lib/progress-trend";
 import {
   readPlay,
   reducedMotion,
@@ -37,6 +37,7 @@ import { PlanCard } from "./plan-card";
 import { ProfilePrompt } from "./profile-prompt";
 import { ReadinessCard } from "./readiness-card";
 import { SavedQuestionsCard } from "./saved-questions-card";
+import { ServerProgressCard } from "./server-progress-card";
 import "./desk.css";
 import "./desk-redesign.css";
 
@@ -110,10 +111,14 @@ function ContinueCard({ attempt }: { attempt: Attempt }) {
         ))}
       </div>
       <p className="desk-row">
-        <Link className="desk-btn desk-dark" href="/sample/resume">
+        <Link
+          className="desk-btn desk-dark"
+          href="/sample/resume"
+          prefetch={false}
+        >
           Continue
         </Link>
-        <Link className="desk-btn" href="/sample">
+        <Link className="desk-btn" href="/sample" prefetch={false}>
           Start a new one
         </Link>
       </p>
@@ -177,7 +182,7 @@ function TodayCard({ sheets, now }: { sheets: Sheet[]; now: number }) {
         ))}
       </div>
       <p className="desk-row">
-        <Link className="desk-btn" href="/sample">
+        <Link className="desk-btn" href="/sample" prefetch={false}>
           Do a sheet
         </Link>
       </p>
@@ -188,6 +193,7 @@ function TodayCard({ sheets, now }: { sheets: Sheet[]; now: number }) {
 function WeekCard({ sheets, now }: { sheets: Sheet[]; now: number }) {
   const days = weekDays(sheets, now);
   const practised = days.filter((day) => day.practised).map((day) => day.name);
+  const weeks = weekShares(sheets, now, 4);
   return (
     <section
       className="desk-card"
@@ -221,6 +227,57 @@ function WeekCard({ sheets, now }: { sheets: Sheet[]; now: number }) {
             <small>{day.letter}</small>
           </div>
         ))}
+      </div>
+      <div className="week-accuracy">
+        <p className="desk-sub">Accuracy by week</p>
+        <ul>
+          {weeks.map((week, index) => {
+            const offset = weeks.length - 1 - index;
+            const label =
+              offset === 0
+                ? "This week"
+                : offset === 1
+                  ? "Last week"
+                  : offset + " weeks ago";
+            return (
+              <li key={week.start}>
+                <span>{label}</span>
+                {week.percent === null ? (
+                  <small>
+                    {week.total === 0
+                      ? "No questions yet"
+                      : week.total +
+                        " questions · " +
+                        (10 - week.total) +
+                        " more to show accuracy"}
+                  </small>
+                ) : (
+                  <>
+                    <small>
+                      {week.percent}% · {week.right}/{week.total} right
+                    </small>
+                    <div
+                      className="week-accuracy-track"
+                      role="img"
+                      aria-label={
+                        label +
+                        ": " +
+                        week.percent +
+                        "% accuracy, " +
+                        week.right +
+                        " of " +
+                        week.total +
+                        " right"
+                      }
+                    >
+                      <span style={{ width: String(week.percent) + "%" }} />
+                    </div>
+                  </>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </section>
   );
@@ -310,7 +367,7 @@ export function Desk() {
               Animations
             </label>
           )}
-          <Link className="desk-btn" href="/sample">
+          <Link className="desk-btn" href="/sample" prefetch={false}>
             Start a sample test
           </Link>
         </header>
@@ -325,6 +382,7 @@ export function Desk() {
                 <TodayCard sheets={sheets} now={now} />
                 <WeekCard sheets={sheets} now={now} />
                 <WeakCard sheets={sheets} />
+                <ServerProgressCard />
                 <PlanCard sheets={sheets} now={now} />
                 <ReadinessCard sheets={sheets} />
                 <NotebookCard now={now} />

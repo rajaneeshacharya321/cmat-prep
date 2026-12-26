@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createAttemptClient } from "./attempt-client";
+import { fetchEditorTest } from "./editor-tests-client";
 import { fetchTests } from "./tests-client";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -28,6 +29,12 @@ describe("test-taking requests", () => {
   it("carry a time limit when the tests are listed", async () => {
     const seen = signals();
     await expect(fetchTests()).rejects.toThrow();
+    expect(seen[0]).toBeInstanceOf(AbortSignal);
+  });
+
+  it("carry a time limit when an editor opens a test", async () => {
+    const seen = signals();
+    await expect(fetchEditorTest("demo")).resolves.toMatchObject({ ok: false });
     expect(seen[0]).toBeInstanceOf(AbortSignal);
   });
 });

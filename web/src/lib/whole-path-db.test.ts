@@ -11,14 +11,21 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const EDITOR = "00000000-0000-0000-0000-00000000000e";
 const STUDENT = "00000000-0000-0000-0000-00000000000a";
+const CLIENT = "30000000-0000-4000-8000-000000000010";
 const folder = fileURLToPath(
   new URL("../../../supabase/migrations/", import.meta.url),
 );
 
 let db: PGlite;
 
-async function as<T>(who: string, call: string, params: unknown[] = []) {
+async function as<T>(
+  who: string,
+  call: string,
+  params: unknown[] = [],
+  aal: "aal1" | "aal2" = who === EDITOR ? "aal2" : "aal1",
+) {
   await db.query("select set_config('test.uid', $1, false)", [who]);
+  await db.query("select set_config('test.aal', $1, false)", [aal]);
   await db.exec("set role authenticated");
   try {
     const { rows } = await db.query<{ out: T }>(
@@ -40,8 +47,11 @@ beforeAll(async () => {
     create table auth.users (id uuid primary key);
     create function auth.uid() returns uuid language sql stable
       as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+    create function auth.jwt() returns jsonb language sql stable
+      as $$ select jsonb_build_object('aal', coalesce(nullif(current_setting('test.aal', true), ''), 'aal1')) $$;
     grant usage on schema auth, public to anon, authenticated;
     grant execute on function auth.uid() to anon, authenticated;
+    grant execute on function auth.jwt() to anon, authenticated;
     insert into auth.users values ('${EDITOR}'), ('${STUDENT}');
   `);
   for (const name of readdirSync(folder).sort()) {
@@ -88,8 +98,26 @@ describe("the whole path", () => {
     await as(STUDENT, "public.save_answers($1, $2::jsonb)", [
       open.id,
       JSON.stringify([
-        { position: 0, chosen: 0, number: null, seq: 1 },
-        { position: 1, chosen: 2, number: null, seq: 2 },
+        {
+          position: 0,
+          chosen: 0,
+          number: null,
+          seq: 1,
+          flagged: false,
+          baseRevision: 0,
+          clientId: CLIENT,
+          operationId: "70000000-0000-4000-8000-000000000001",
+        },
+        {
+          position: 1,
+          chosen: 2,
+          number: null,
+          seq: 2,
+          flagged: false,
+          baseRevision: 0,
+          clientId: CLIENT,
+          operationId: "70000000-0000-4000-8000-000000000002",
+        },
       ]),
     ]);
     const done = await as<View>(STUDENT, "public.submit_attempt($1)", [

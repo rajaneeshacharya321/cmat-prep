@@ -14,6 +14,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 const ALICE = "00000000-0000-0000-0000-00000000000a";
 const BOB = "00000000-0000-0000-0000-00000000000b";
 const MISSING = "99999999-9999-9999-9999-999999999999";
+const CLIENT = "30000000-0000-4000-8000-00000000000d";
+let opCounter = 1;
+const nextOp = () =>
+  `50000000-0000-4000-8000-${String(opCounter++).padStart(12, "0")}`;
 const folder = fileURLToPath(
   new URL("../../../supabase/migrations/", import.meta.url),
 );
@@ -68,7 +72,18 @@ const save = (user: string, id: string, answers: unknown[]) =>
     "authenticated",
     user,
     "select public.save_answers($1, $2::jsonb) as out",
-    [id, JSON.stringify(answers)],
+    [
+      id,
+      JSON.stringify(
+        answers.map((raw) => ({
+          ...(raw as Record<string, unknown>),
+          flagged: (raw as Record<string, unknown>).flagged ?? false,
+          baseRevision: 0,
+          clientId: CLIENT,
+          operationId: nextOp(),
+        })),
+      ),
+    ],
   );
 const submit = (user: string, id: string) =>
   call<View>("authenticated", user, "select public.submit_attempt($1) as out", [

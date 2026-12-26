@@ -78,7 +78,7 @@ body:has(.home) {
   font-weight: 700;
 }
 
-.home .nav button {
+.home .nav .tab {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -122,7 +122,7 @@ body:has(.home) {
 
 /* the curly underline: drawn on when you point, then rippling, each link in
    a colour of its own */
-.home .nav button::after {
+.home .nav .tab::after {
   content: "";
   position: absolute;
   inset: auto 0 4px;
@@ -134,17 +134,17 @@ body:has(.home) {
   transition: clip-path 0.35s ease-out;
 }
 
-.home .nav button:hover::after,
-.home .nav button:focus-visible::after {
+.home .nav .tab:hover::after,
+.home .nav .tab:focus-visible::after {
   clip-path: inset(0);
   animation: nav-ripple 0.7s linear infinite;
 }
 
-.home .nav button:nth-child(2) {
+.home .nav .tab:nth-child(2) {
   --wave: #ffc3cf;
 }
 
-.home .nav button:nth-child(3) {
+.home .nav .tab:nth-child(3) {
   --wave: #beebd2;
 }
 
@@ -581,6 +581,12 @@ body:has(.home) {
   text-align: center;
 }
 
+.home .ft a {
+  margin-left: 12px;
+  color: inherit;
+  text-decoration: underline;
+}
+
 .home .toast {
   position: fixed;
   z-index: 40;
@@ -679,7 +685,7 @@ body:has(.home) {
 
 /* On a phone the three "comes next" links only push the sheet down (D-045). */
 @media (max-width: 700px) {
-  .home .nav button {
+  .home .nav .tab {
     display: none;
   }
 }

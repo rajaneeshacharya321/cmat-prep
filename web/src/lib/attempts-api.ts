@@ -1,4 +1,4 @@
-// The four calls a student makes during a test, as plain functions over a
+// The attempt calls a student makes during a test, as plain functions over a
 // Supabase client (T-051, T-053). The route files in app/api/attempts only read
 // the request and hand it here, so everything below is tested with a fake
 // client. The database refuses anything it should; these checks only give a
@@ -12,6 +12,7 @@ import {
   isSlug,
   isUuid,
   readAnswers,
+  readPosition,
   type ApiResult,
 } from "./route-input";
 
@@ -24,6 +25,8 @@ const FAULTS: Record<string, number> = {
   bad_input: 400,
   too_many_attempts: 429,
   test_expired: 409,
+  // save_answers keeps 20,000 changes per attempt; trying again cannot help.
+  too_many_operations: 409,
 };
 
 // The database raises its own words (not_signed_in, not_found, bad_input). A
@@ -83,6 +86,22 @@ export async function submitAttempt(
 ): Promise<ApiResult> {
   if (!isUuid(id)) return reply(404, "not_found");
   return await run(supabase, "submit_attempt", { p_id: id }, parseAttemptView);
+}
+
+export async function setAttemptPosition(
+  supabase: SupabaseClient,
+  id: string,
+  body: unknown,
+): Promise<ApiResult> {
+  if (!isUuid(id)) return reply(404, "not_found");
+  const position = readPosition(body);
+  if (position === null) return reply(400, "bad_input");
+  return run(
+    supabase,
+    "set_attempt_position",
+    { p_id: id, p_position: position },
+    parseAttemptView,
+  );
 }
 
 export async function saveAnswers(

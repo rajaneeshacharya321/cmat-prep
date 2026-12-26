@@ -186,7 +186,11 @@ export function StudyHistoryView({
         </div>
       ) : null}
 
-      {activityError ? (
+      {/* One outage fails both requests: say it once. */}
+      {activityError &&
+      !(
+        historyError && errorText(historyError) === errorText(activityError)
+      ) ? (
         <div className="mt-3 flex flex-wrap items-center gap-3" role="alert">
           <p className="text-sm text-destructive">{errorText(activityError)}</p>
           {canRetry(activityError) ? (

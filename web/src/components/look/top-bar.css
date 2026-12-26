@@ -14,20 +14,20 @@
   gap: 4px;
 }
 
-.home .hd .nav button {
+.home .hd .nav .tab {
   min-height: 40px;
   padding: 0 14px;
   border-radius: 10px;
   color: var(--nav-dim);
 }
 
-.home .hd .nav button:hover,
-.home .hd .nav button:focus-visible {
+.home .hd .nav .tab:hover,
+.home .hd .nav .tab:focus-visible {
   background: rgb(255 253 247 / 10%);
   color: var(--nav-ink);
 }
 
-.home .hd .nav button::after {
+.home .hd .nav .tab::after {
   display: none;
 }
 
@@ -86,7 +86,7 @@
   }
 
   /* the rail has these, so the bar does not repeat them */
-  .home .hd .nav button,
+  .home .hd .nav .tab,
   .home .hd .nav .desk {
     display: none;
   }

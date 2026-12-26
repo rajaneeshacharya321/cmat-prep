@@ -9,27 +9,43 @@ const source = readFileSync(
 );
 const origin = "https://site.test";
 
-type Fetched = { ok: boolean; type: string; redirected: boolean; body: string };
+type Fetched = {
+  ok: boolean;
+  type: string;
+  redirected: boolean;
+  body: string;
+  headers: { get(name: string): string | null };
+};
 const reply = (body: string): Fetched & Record<string, unknown> => ({
   ok: true,
   type: "basic",
   redirected: false,
   body,
+  headers: {
+    get: (name) =>
+      name.toLowerCase() === "content-type" ? "text/html; charset=utf-8" : null,
+  },
   clone: () => reply(body),
   text: async () => body,
 });
+const genericAttemptShell =
+  '<!doctype html><title>Your test | CMAT Prep</title><p role="status">Loading your test…</p>';
 
 function worker() {
   const stores = new Map<string, Map<string, unknown>>();
   const path = (key: string | { url: string }) =>
     new URL(typeof key === "string" ? key : key.url, origin).pathname;
+  const entry = (key: string | { url: string }) => {
+    const url = new URL(typeof key === "string" ? key : key.url, origin);
+    return url.pathname + (url.search === "?resume" ? url.search : "");
+  };
   const caches = {
     open: async (name: string) => {
       const store = stores.get(name) ?? new Map<string, unknown>();
       stores.set(name, store);
       return {
-        match: async (k: string) => store.get(path(k)),
-        put: async (k: string, v: unknown) => void store.set(path(k), v),
+        match: async (k: string) => store.get(entry(k)),
+        put: async (k: string, v: unknown) => void store.set(entry(k), v),
         add: async (k: string) => void store.set(path(k), reply("offline")),
         keys: async () => [...store.keys()],
         delete: async (k: string) => store.delete(k),
@@ -39,15 +55,22 @@ function worker() {
     delete: async (name: string) => stores.delete(name),
   };
   const listeners: Record<string, (event: unknown) => void> = {};
-  const fetch = vi.fn(async (input: string | { url: string }) =>
-    reply(
-      path(input) === "/sample"
+  const fetch = vi.fn(async (input: string | { url: string }) => {
+    const current = path(input);
+    if (current === "/tests/private")
+      return reply(
+        `${genericAttemptShell}<script>const attemptId = "private"</script>`,
+      );
+    if (/^\/tests\/[a-z0-9-]+$/.test(current))
+      return reply(genericAttemptShell);
+    return reply(
+      current === "/sample"
         ? '<script src="/_next/static/a.js"></script><link href="/_next/static/css/b.css">'
-        : path(input).endsWith(".css")
+        : current.endsWith(".css")
           ? "src: url(../media/f.woff2)"
-          : `page ${path(input)}`,
-    ),
-  );
+          : `page ${current}`,
+    );
+  });
   runInNewContext(source, {
     caches,
     fetch,
@@ -80,10 +103,55 @@ function worker() {
     return result;
   };
   const saved = () => [...stores.values()].flatMap((s) => [...s.keys()]);
-  return { fetch, stores, lifecycle, request, saved };
+  return { fetch, stores, lifecycle, request, saved, listeners };
 }
 
 describe("service worker", () => {
+  it("keeps a test screen's shell and start data for an offline reload", async () => {
+    const w = worker();
+    await w.lifecycle("install");
+    const shell = `${genericAttemptShell}<script>__NEXT_CLIENT_RESUME=fetch(location.pathname+'?_rsc=abc_-1',{})</script>`;
+    const data = {
+      // A class name with "email" in it is not private data.
+      ...reply('{"className":"entry-email"}'),
+      headers: { get: () => "text/x-component" },
+      clone: () => data,
+    };
+    w.fetch.mockImplementation(async (input) =>
+      String(input).includes("_rsc=") ? data : reply(shell),
+    );
+    let done: Promise<unknown> = Promise.resolve();
+    w.listeners.message({
+      data: {
+        type: "keep-attempt",
+        path: "/tests/demo",
+        files: ["/_next/static/lazy.js", "/api/attempts/demo"],
+      },
+      waitUntil: (p: Promise<unknown>) => (done = p),
+    });
+    await done;
+    expect(w.saved()).toContain("/_next/static/lazy.js");
+    expect(w.saved()).not.toContain("/api/attempts/demo");
+    expect(w.fetch.mock.calls.map(([input]) => input)).toContain(
+      "/tests/demo?_rsc=abc_-1",
+    );
+
+    w.fetch.mockRejectedValue(new Error("offline"));
+    let answer: Promise<unknown> | undefined;
+    w.listeners.fetch({
+      request: {
+        url: `${origin}/tests/demo?_rsc=abc_-1`,
+        mode: "cors",
+        method: "GET",
+        headers: { get: () => "/_full" },
+      },
+      respondWith: (p: Promise<unknown>) => (answer = p),
+      waitUntil: () => {},
+    });
+    expect(await answer).toBe(data);
+    expect(((await w.request("/tests/demo")) as Fetched).body).toBe(shell);
+  });
+
   it("saves page scripts and styles without eagerly downloading every font face", async () => {
     const w = worker();
     await w.lifecycle("install");
@@ -156,6 +224,21 @@ describe("service worker", () => {
     expect(((await w.request("/history")) as Fetched).body).toBe("offline");
   });
 
+  it("keeps only a verified generic attempt shell, never personalized HTML", async () => {
+    const w = worker();
+    await w.lifecycle("install");
+    await w.request("/tests/demo");
+    await w.request("/tests/private");
+    expect(w.saved()).toContain("/tests/demo");
+    expect(w.saved()).not.toContain("/tests/private");
+    w.fetch.mockRejectedValue(new Error("offline"));
+    expect(((await w.request("/tests/demo")) as Fetched).body).toBe(
+      genericAttemptShell,
+    );
+    expect(((await w.request("/tests/private")) as Fetched).body).toBe(
+      "offline",
+    );
+  });
   it("keeps a visited guide and the privacy page for later", async () => {
     const w = worker();
     await w.lifecycle("install");

@@ -13,6 +13,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 const ALICE = "00000000-0000-0000-0000-00000000000a";
 const BOB = "00000000-0000-0000-0000-00000000000b";
+const CLIENT = "30000000-0000-4000-8000-00000000000a";
+let opCounter = 1;
+const nextOp = () =>
+  `50000000-0000-4000-8000-${String(opCounter++).padStart(12, "0")}`;
 const TEST = "20000000-0000-0000-0000-000000000001";
 const folder = fileURLToPath(
   new URL("../../../supabase/migrations/", import.meta.url),
@@ -31,6 +35,7 @@ type Question = {
   chosen: number | null;
   number: number | null;
   seq: number;
+  revision: number;
   correct?: number | null;
   correctNumber?: number | null;
   tolerance?: number;
@@ -70,12 +75,29 @@ const get = (user: string, id: string) =>
   as<View>(user, "select public.get_attempt($1) as out", [id]);
 const submit = (user: string, id: string) =>
   as<View>(user, "select public.submit_attempt($1) as out", [id]);
-const save = (user: string, id: string, answers: unknown) =>
-  as<{ saved: boolean; status: string }>(
+const save = async (user: string, id: string, answers: unknown) => {
+  const current = await get(user, id);
+  const enriched = Array.isArray(answers)
+    ? answers.map((raw) => {
+        if (typeof raw !== "object" || raw === null) return raw;
+        const change = raw as Record<string, unknown>;
+        const question = current.questions.find(
+          (item) => item.position === change.position,
+        );
+        return {
+          ...change,
+          baseRevision: change.baseRevision ?? question?.revision ?? 0,
+          clientId: change.clientId ?? CLIENT,
+          operationId: change.operationId ?? nextOp(),
+        };
+      })
+    : answers;
+  return as<{ saved: boolean; status: string }>(
     user,
     "select public.save_answers($1, $2::jsonb) as out",
-    [id, JSON.stringify(answers)],
+    [id, JSON.stringify(enriched)],
   );
+};
 const endedAgo = (id: string, interval: string) =>
   db.query(
     "update public.attempts set ends_at = now() - $2::interval where id = $1",
@@ -222,7 +244,12 @@ describe("taking a mixed test", () => {
       await save(ALICE, id, [
         { position: 1, number: 7.2, flagged: true, seq: 3 },
       ]),
-    ).toEqual({ saved: true, status: "in_progress" });
+    ).toMatchObject({
+      saved: true,
+      status: "in_progress",
+      accepted: [{ position: 1, seq: 3, revision: 1 }],
+      conflicts: [],
+    });
     const view = await get(ALICE, id);
     expect(view.questions[1]).toMatchObject({
       number: 7.2,

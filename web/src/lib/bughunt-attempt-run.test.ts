@@ -22,19 +22,30 @@ const view = {
     chosen: null,
     flagged: false,
     seq: 0,
+    revision: 0,
   })),
 };
 
 type Sent = { position: number; chosen: number | null; seq: number };
 
 function server(whileSaving: () => void = () => {}) {
-  const saves: Sent[][] = [];
+  const saves: (Sent & Record<string, unknown>)[][] = [];
+  const revisions = new Map<number, number>();
   const fetch: FetchLike = async (input, init) => {
     let body: unknown = view;
     if (input.endsWith("/answers")) {
-      saves.push(JSON.parse(init?.body ?? "{}").answers);
+      const answers = JSON.parse(init?.body ?? "{}").answers as (Sent & {
+        baseRevision: number;
+        clientId: string;
+      })[];
+      saves.push(answers);
       if (saves.length === 1) whileSaving();
-      body = { saved: true, status: "in_progress" };
+      const accepted = answers.map((answer) => {
+        const revision = (revisions.get(answer.position) ?? 0) + 1;
+        revisions.set(answer.position, revision);
+        return { position: answer.position, seq: answer.seq, revision };
+      });
+      body = { saved: true, status: "in_progress", accepted, conflicts: [] };
     }
     if (input.endsWith("/submit")) {
       const result = {
@@ -55,22 +66,34 @@ function server(whileSaving: () => void = () => {}) {
 describe("saved answers", () => {
   it("stay on screen, and a later change gets a higher seq", async () => {
     const { fetch, saves } = server();
-    const client = createAttemptClient({ fetch });
+    const client = createAttemptClient({
+      fetch,
+      clientId: "22222222-2222-4222-8222-222222222222",
+    });
     await client.start("t");
     client.answer(0, 1, false);
     await client.flush();
     expect(client.questions[0]).toMatchObject({ chosen: 1, seq: 1 });
     client.answer(0, 2, false);
     await client.flush();
-    expect(saves[1]).toEqual([
-      { position: 0, chosen: 2, flagged: false, seq: 2 },
+    expect(saves[1]).toMatchObject([
+      {
+        position: 0,
+        chosen: 2,
+        flagged: false,
+        seq: 2,
+        baseRevision: 1,
+      },
     ]);
   });
 
   it("include one made while submit was saving", async () => {
     let tickLate = () => {};
     const { fetch, saves } = server(() => tickLate());
-    const client = createAttemptClient({ fetch });
+    const client = createAttemptClient({
+      fetch,
+      clientId: "22222222-2222-4222-8222-222222222222",
+    });
     await client.start("t");
     tickLate = () => client.answer(1, 3, false);
     client.answer(0, 1, false);

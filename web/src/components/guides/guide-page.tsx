@@ -1,20 +1,31 @@
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { SiteChrome } from "@/components/look/site-chrome";
 import { type Guide, type GuideExample, isPublished } from "@/lib/guides";
 import "./guide-print.css";
+
+const MathText = dynamic(() =>
+  import("@/components/content/math-text").then((module) => module.MathText),
+);
 
 function Examples({ examples }: { examples: GuideExample[] }) {
   return (
     <ul className="mt-4 space-y-3">
       {examples.map((example) => (
         <li key={example.question} className="rounded-xl border p-4">
-          <p className="font-medium">{example.question}</p>
+          <p className="font-medium">
+            <MathText text={example.question} />
+          </p>
           <details className="mt-2 text-sm print:hidden">
             <summary className="cursor-pointer rounded-sm py-1 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4">
               Show working for: {example.question}
             </summary>
-            <p className="mt-2 text-muted-foreground">{example.method}</p>
-            <p className="mt-1 font-semibold">Answer: {example.answer}</p>
+            <p className="mt-2 text-muted-foreground">
+              <MathText text={example.method} />
+            </p>
+            <p className="mt-1 font-semibold">
+              Answer: <MathText text={example.answer} />
+            </p>
           </details>
         </li>
       ))}
@@ -72,7 +83,11 @@ export function GuidePage({ guide }: { guide: Guide }) {
           </section>
         ) : null}
         <p className="mt-12 border-t pt-6 print:hidden">
-          <Link className="underline underline-offset-4" href="/sample">
+          <Link
+            className="underline underline-offset-4"
+            href="/sample"
+            prefetch={false}
+          >
             Try the sample test
           </Link>
         </p>

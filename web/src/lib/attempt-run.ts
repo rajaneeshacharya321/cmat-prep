@@ -38,6 +38,8 @@ const questionSchema = z
     number: numeric.nullable().optional(),
     flagged: z.boolean(),
     seq: z.number().int().min(0),
+    // Monotonic server revision for optimistic concurrency across clients.
+    revision: z.number().int().min(0).optional().default(0),
     // Present after the timing migration; null means this question has not
     // accumulated a visible-time tick yet.
     secondsSpent: z
@@ -89,6 +91,8 @@ export const attemptViewSchema = z.object({
   endsAt: z.string(),
   serverNow: z.string(),
   timingTracked: z.boolean().optional().default(false),
+  currentPosition: z.number().int().min(0).optional().default(0),
+  positionRevision: z.number().int().min(0).optional().default(0),
   questions: z.array(questionSchema),
   result: resultSchema.nullable(),
 });
@@ -154,6 +158,14 @@ export type AnswerChange = {
   secondsSpent?: number;
   // Counts up with every change on this device. The server keeps the highest.
   seq: number;
+  // The server revision this edit was based on. Optional only for old local queues.
+  baseRevision?: number;
+  // Stable UUID for this tab/client; used with seq to identify an exact retry.
+  clientId?: string;
+  // Stable across retries, including a reload after a lost response.
+  operationId?: string;
+  // Local-only marker: the operation has been sent but is not acknowledged.
+  inFlight?: boolean;
 };
 
 export type Pending = ReadonlyMap<number, AnswerChange>;
@@ -185,7 +197,13 @@ export function nextSeq(view: AttemptView, pending: Pending): number {
 
 // The body of a save call, oldest position first. Empty when nothing waits.
 export function savePayload(pending: Pending): AnswerChange[] {
-  return Array.from(pending.values()).sort((a, b) => a.position - b.position);
+  return Array.from(pending.values())
+    .sort((a, b) => a.position - b.position)
+    .map((item) => {
+      const change = { ...item };
+      delete change.inFlight;
+      return change;
+    });
 }
 
 // After a save has been accepted: forget what was sent, but keep any question
@@ -193,10 +211,28 @@ export function savePayload(pending: Pending): AnswerChange[] {
 export function afterSave(
   pending: Pending,
   sent: readonly AnswerChange[],
+  accepted: readonly {
+    position: number;
+    seq: number;
+    operationId?: string;
+  }[] = sent,
 ): Pending {
   const left = new Map(pending);
   for (const item of sent) {
-    if (left.get(item.position)?.seq === item.seq) left.delete(item.position);
+    const ack = accepted.find((candidate) =>
+      candidate.operationId && item.operationId
+        ? candidate.operationId === item.operationId
+        : candidate.position === item.position && candidate.seq === item.seq,
+    );
+    const current = left.get(item.position);
+    if (
+      ack &&
+      (current?.operationId
+        ? current.operationId === item.operationId
+        : current?.seq === item.seq)
+    ) {
+      left.delete(item.position);
+    }
   }
   return left;
 }
@@ -209,7 +245,7 @@ export function withPending(
 ): AttemptQuestion[] {
   return view.questions.map((q) => {
     const change = pending.get(q.position);
-    if (!change || change.seq <= q.seq) return q;
+    if (!change) return q;
     return {
       ...q,
       chosen: change.chosen,
@@ -225,11 +261,88 @@ export function withPending(
 
 // --- the save call ----------------------------------------------------------
 
-export type SaveResult = { saved: boolean; status: AttemptStatus };
+export type SaveAccepted = {
+  position: number;
+  seq: number;
+  revision: number;
+  acceptedRevision?: number;
+  currentSeq?: number;
+  operationId?: string;
+  chosen?: number | null;
+  number?: number | null;
+  flagged?: boolean;
+  secondsSpent?: number | null;
+};
+
+export type SaveConflict = {
+  position: number;
+  seq: number;
+  revision: number;
+  currentSeq?: number;
+  operationId?: string;
+  chosen: number | null;
+  number: number | null;
+  flagged: boolean;
+  secondsSpent: number | null;
+};
+
+export type SaveResult = {
+  saved: boolean;
+  status: AttemptStatus;
+  accepted: SaveAccepted[];
+  conflicts: SaveConflict[];
+};
 
 export function parseSaveResult(raw: unknown): SaveResult | null {
   const parsed = z
-    .object({ saved: z.boolean(), status: z.enum(ATTEMPT_STATUSES) })
+    .object({
+      saved: z.boolean(),
+      status: z.enum(ATTEMPT_STATUSES),
+      accepted: z
+        .array(
+          z.object({
+            position: z.number().int().min(0),
+            seq: z.number().int().min(0),
+            revision: z.number().int().min(0),
+            acceptedRevision: z.number().int().min(1).optional(),
+            currentSeq: z.number().int().min(0).optional(),
+            operationId: z.string().uuid().optional(),
+            chosen: choice.nullable().optional(),
+            number: numeric.nullable().optional(),
+            flagged: z.boolean().optional(),
+            secondsSpent: z
+              .number()
+              .int()
+              .min(0)
+              .max(MAX_QUESTION_SECONDS)
+              .nullable()
+              .optional(),
+          }),
+        )
+        .optional()
+        .default([]),
+      conflicts: z
+        .array(
+          z.object({
+            position: z.number().int().min(0),
+            seq: z.number().int().min(0),
+            revision: z.number().int().min(0),
+            currentSeq: z.number().int().min(0).optional(),
+            operationId: z.string().uuid().optional(),
+            chosen: choice.nullable(),
+            number: numeric.nullable(),
+            flagged: z.boolean(),
+            secondsSpent: z
+              .number()
+              .int()
+              .min(0)
+              .max(MAX_QUESTION_SECONDS)
+              .nullable(),
+          }),
+        )
+        .optional()
+        .default([]),
+    })
     .safeParse(raw);
   return parsed.success ? parsed.data : null;
 }
@@ -237,7 +350,8 @@ export function parseSaveResult(raw: unknown): SaveResult | null {
 // What the test screen should do next. A save that is refused because the
 // attempt is over means: stop the clock and fetch the result.
 export function nextStep(
-  result: SaveResult | null,
+  result:
+    (Pick<SaveResult, "status"> & Partial<Pick<SaveResult, "saved">>) | null,
 ): "keep-going" | "fetch-result" | "retry" {
   if (result === null) return "retry";
   return result.status === "in_progress" ? "keep-going" : "fetch-result";

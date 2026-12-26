@@ -16,6 +16,8 @@ export type ReviewQuestion = {
   file: string;
   section: string;
   status: string;
+  author: string;
+  reviewer: string | null;
   passage?: string;
   stem: string;
   options?: { key: string; text: string }[];
@@ -71,6 +73,8 @@ function questionsOf(record: QuestionRecord, file: string): ReviewQuestion[] {
         recordId: record.id,
         file,
         status: record.status,
+        author: record.author,
+        reviewer: record.reviewer,
         print: printOf(shown),
       };
     },

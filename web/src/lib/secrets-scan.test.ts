@@ -5,19 +5,7 @@ import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-const SHAPES: [string, RegExp][] = [
-  ["private key block", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
-  ["Supabase secret key", /sb_secret_[A-Za-z0-9_-]{20,}/],
-  ["JSON web token", /eyJ[\w-]{20,}\.eyJ[\w-]{20,}\.[\w-]{20,}/],
-  ["Google API key", /AIza[0-9A-Za-z_-]{35}/],
-  ["Google OAuth secret", /GOCSPX-[0-9A-Za-z_-]{20,}/],
-  ["GitHub token", /gh[pousr]_[A-Za-z0-9]{36}|github_pat_\w{50,}/],
-  ["AWS access key id", /AKIA[0-9A-Z]{16}/],
-  ["database URL with a password", /postgres(ql)?:\/\/[^\s:/@]+:[^\s@[<$]+@/],
-];
-
-const shapesIn = (text: string) =>
-  SHAPES.filter(([, shape]) => shape.test(text)).map(([name]) => name);
+import { GitPatchScanner, secretKindsIn } from "./secrets-scan";
 
 const root = path.resolve(process.cwd(), "..");
 const tracked = () =>
@@ -28,8 +16,32 @@ const tracked = () =>
 describe("secrets scan", () => {
   it("recognises a key shape", () => {
     // Built at run time, so this file does not match itself.
-    expect(shapesIn("AKIA" + "A".repeat(16))).toEqual(["AWS access key id"]);
-    expect(shapesIn("nothing here")).toEqual([]);
+    expect(secretKindsIn("AKIA" + "A".repeat(16))).toEqual([
+      "AWS access key id",
+    ]);
+    expect(
+      secretKindsIn(["sb", "secret"].join("_") + "_" + "A".repeat(20)),
+    ).toEqual(["Supabase secret key"]);
+    expect(secretKindsIn("nothing here")).toEqual([]);
+  });
+
+  it("scans added history lines and never includes matched values", () => {
+    const scanner = new GitPatchScanner();
+    scanner.consume("__CMAT_COMMIT__abc123def456");
+    scanner.consume("diff --git a/docs/example.md b/docs/example.md");
+    scanner.consume("+AKIA" + "A".repeat(16));
+    scanner.consume("-AKIA" + "B".repeat(16));
+    scanner.consume("+++ b/docs/example.md");
+
+    expect(scanner.commitCount).toBe(1);
+    expect(scanner.findings).toEqual([
+      {
+        commit: "abc123def456",
+        path: "docs/example.md",
+        kind: "AWS access key id",
+      },
+    ]);
+    expect(JSON.stringify(scanner.findings)).not.toContain("AKIA");
   });
 
   it("tracks no env file apart from the example", () => {
@@ -46,7 +58,7 @@ describe("secrets scan", () => {
       const full = path.join(root, file);
       const stat = statSync(full, { throwIfNoEntry: false });
       if (!stat?.isFile() || stat.size > 2_000_000) continue;
-      for (const name of shapesIn(readFileSync(full, "utf8"))) {
+      for (const name of secretKindsIn(readFileSync(full, "utf8"))) {
         hits.push(`${file}: ${name}`);
       }
     }

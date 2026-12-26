@@ -1,10 +1,14 @@
 // Browser side of /api/editor/tests (t221). The database decides who is an
 // editor and whether a test is well formed; this asks and checks the answer.
 
+import { timedFetch } from "./timed-fetch";
+
 export type EditorTest = {
   slug: string;
   title: string;
   published: boolean;
+  // Missing until 20261226000300 is applied: the button is then hidden.
+  inPractice?: boolean;
   durationMinutes: number;
   questions: number;
   attempts: number;
@@ -61,7 +65,7 @@ export function parseEditorTests(raw: unknown): EditorTest[] | null {
 const one = (slug: string) => `/api/editor/tests/${encodeURIComponent(slug)}`;
 
 export async function fetchEditorTests(
-  fetcher: typeof fetch = fetch,
+  fetcher: typeof fetch = timedFetch,
 ): Promise<Answer<EditorTest[]>> {
   const answer = await call("/api/editor/tests", null, fetcher);
   if (!answer.ok) return answer;
@@ -69,26 +73,37 @@ export async function fetchEditorTests(
   return tests ? { ok: true, value: tests } : failed("server_error");
 }
 
-export function fetchEditorTest(slug: string, fetcher: typeof fetch = fetch) {
+export function fetchEditorTest(
+  slug: string,
+  fetcher: typeof fetch = timedFetch,
+) {
   return call(one(slug), null, fetcher);
 }
 
 export function setTestPublished(
   slug: string,
   published: boolean,
-  fetcher: typeof fetch = fetch,
+  fetcher: typeof fetch = timedFetch,
 ) {
   return call(one(slug), JSON.stringify({ published }), fetcher);
 }
 
-export function deleteTest(slug: string, fetcher: typeof fetch = fetch) {
+export function setTestPractice(
+  slug: string,
+  inPractice: boolean,
+  fetcher: typeof fetch = timedFetch,
+) {
+  return call(one(slug), JSON.stringify({ inPractice }), fetcher);
+}
+
+export function deleteTest(slug: string, fetcher: typeof fetch = timedFetch) {
   return call(one(slug), JSON.stringify({ delete: true }), fetcher);
 }
 
 // The text an editor pasted. Refused here only when it is not a JSON object.
 export async function saveEditorTest(
   text: string,
-  fetcher: typeof fetch = fetch,
+  fetcher: typeof fetch = timedFetch,
 ): Promise<Answer<unknown>> {
   let test: unknown;
   try {

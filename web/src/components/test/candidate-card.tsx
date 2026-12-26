@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { localCalendarDay } from "@/lib/local-calendar-day";
 
 import {
   type Candidate,
@@ -33,12 +34,7 @@ const FIELDS: {
 ];
 
 const never = () => () => {};
-const readToday = () =>
-  new Date().toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+const readToday = () => localCalendarDay(new Date()) ?? "";
 
 // The top of the question paper: how the two sheets work, and who is sitting it.
 // The details stay in this browser (lib/candidate.ts).

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Bricolage_Grotesque, Caveat, Space_Mono } from "next/font/google";
-import { AccountSync } from "@/components/entry/account-sync";
+import { AccessibilityPreferencesGate } from "@/components/accessibility/accessibility-preferences-gate";
+import { AccountSyncGate } from "@/components/entry/account-sync-gate";
 import { ServiceWorker } from "@/components/entry/service-worker";
 import { brand } from "@/lib/brand";
 import { createPageMetadata, siteUrl } from "@/lib/seo";
@@ -39,8 +41,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${bricolage.variable} ${caveat.variable} ${spaceMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <AccountSync />
+        <AccountSyncGate />
         <ServiceWorker />
+        <Suspense fallback={null}>
+          <AccessibilityPreferencesGate />
+        </Suspense>
         {children}
       </body>
     </html>

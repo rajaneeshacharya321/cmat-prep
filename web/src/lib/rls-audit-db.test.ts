@@ -33,6 +33,7 @@ const TABLES: Record<string, string> = {
   answer_keys: "correct",
   attempts: "score",
   attempt_answers: "chosen",
+  attempt_answer_operations: "operation_id",
   bookmarks: "created_at",
   consents: "at",
   question_reports: "note",
@@ -40,14 +41,17 @@ const TABLES: Record<string, string> = {
   exam_settings: "sources",
   notices: "updated_at",
   mistake_notebooks: "updated_at",
+  practice_answers: "answered_at",
 };
 // Tables no browser role may touch at all; students go through the functions.
 const SERVER_ONLY = [
+  "practice_answers",
   "tests",
   "test_questions",
   "answer_keys",
   "attempts",
   "attempt_answers",
+  "attempt_answer_operations",
   "bookmarks",
   "consents",
   "question_reports",
@@ -55,7 +59,7 @@ const SERVER_ONLY = [
   "exam_settings",
   "notices",
 ];
-// The four functions a signed-in student may run, and the two that are internal.
+// Functions a signed-in student may run, and the two that are internal.
 const STUDENT_FUNCTIONS = [
   "start_attempt",
   "get_attempt",
@@ -68,20 +72,26 @@ const STUDENT_FUNCTIONS = [
   "attempt_section_scores",
   "my_activity",
   "list_published_tests",
+  "list_practice_sections",
+  "get_practice_questions",
+  "check_practice_answer",
   "set_bookmark",
   "list_my_bookmarks",
   "list_my_mistakes",
   "list_my_saved_questions",
   "my_section_progress",
+  "my_section_timing",
   "record_consent",
   "my_consents",
   "report_question",
+  "set_attempt_position",
   "list_my_question_reports",
   // any signed-in person may call these; each refuses a non-editor
   "editor_list_tests",
   "editor_get_test",
   "editor_save_test",
   "editor_set_published",
+  "editor_set_practice",
   "editor_delete_test",
   "editor_list_reports",
   "editor_handle_report",
@@ -108,10 +118,14 @@ const PUBLIC_FUNCTIONS = ["list_notices"];
 const TRIGGER_FUNCTIONS = [
   "sheets_cap",
   "consents_no_update",
+  "close_practice_on_withdraw",
   "attempts_cap",
   "attempts_not_expired",
 ];
 const CALLS: Record<string, string> = {
+  list_practice_sections: `public.list_practice_sections()`,
+  get_practice_questions: `public.get_practice_questions(null, 10)`,
+  check_practice_answer: `public.check_practice_answer('${NOBODY_ATTEMPT}', 0, 0, null)`,
   editor_list_notices: `public.editor_list_notices()`,
   editor_save_notice: `public.editor_save_notice('{}'::jsonb)`,
   editor_delete_notice: `public.editor_delete_notice('${NOBODY_ATTEMPT}')`,
@@ -123,6 +137,7 @@ const CALLS: Record<string, string> = {
   editor_get_test: `public.editor_get_test('mock-1')`,
   editor_save_test: `public.editor_save_test('{}'::jsonb)`,
   editor_set_published: `public.editor_set_published('mock-1', true)`,
+  editor_set_practice: `public.editor_set_practice('mock-1', true)`,
   editor_list_reports: `public.editor_list_reports()`,
   editor_handle_report: `public.editor_handle_report('${NOBODY_ATTEMPT}', 'seen')`,
   editor_require: `public.editor_require()`,
@@ -142,10 +157,12 @@ const CALLS: Record<string, string> = {
   list_my_mistakes: `public.list_my_mistakes()`,
   list_my_saved_questions: `public.list_my_saved_questions(array['q'])`,
   my_section_progress: `public.my_section_progress()`,
+  my_section_timing: `public.my_section_timing()`,
   record_consent: `public.record_consent('terms', 'v1', true)`,
   my_consents: `public.my_consents()`,
   list_my_question_reports: `public.list_my_question_reports()`,
   report_question: `public.report_question('q-0', 'typo')`,
+  set_attempt_position: `public.set_attempt_position('${NOBODY_ATTEMPT}', 0)`,
   list_question_reports: `public.list_question_reports()`,
   handle_question_report: `public.handle_question_report('${NOBODY_ATTEMPT}', 'seen')`,
   attempt_view: `public.attempt_view('${NOBODY_ATTEMPT}')`,
@@ -170,8 +187,10 @@ async function run(
   uid: string | null,
   sql: string,
   params: unknown[] = [],
+  aal: "aal1" | "aal2" = "aal1",
 ): Promise<Result> {
   await db.query("select set_config('test.uid', $1, false)", [uid ?? ""]);
+  await db.query("select set_config('test.aal', $1, false)", [aal]);
   await db.exec(`set role ${role}`);
   try {
     return await db.query<Row>(sql, params);
@@ -183,6 +202,8 @@ const anon = (sql: string, params?: unknown[]) =>
   run("anon", null, sql, params);
 const student = (uid: string | null) => (sql: string, params?: unknown[]) =>
   run("authenticated", uid, sql, params);
+const editor = (uid: string) => (sql: string, params?: unknown[]) =>
+  run("authenticated", uid, sql, params, "aal2");
 const root = (sql: string, params: unknown[] = []) =>
   db.query<Row>(sql, params);
 const count = async (sql: string, params: unknown[] = []) =>
@@ -222,8 +243,11 @@ beforeAll(async () => {
     create table auth.users (id uuid primary key);
     create function auth.uid() returns uuid language sql stable
       as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+    create function auth.jwt() returns jsonb language sql stable
+      as $$ select jsonb_build_object('aal', coalesce(nullif(current_setting('test.aal', true), ''), 'aal1')) $$;
     grant usage on schema auth, public to anon, authenticated;
     grant execute on function auth.uid() to anon, authenticated;
+    grant execute on function auth.jwt() to anon, authenticated;
     -- Supabase grants new public tables and functions to these roles; do the
     -- same, so what the migrations revoke or restrict is what is being tested.
     alter default privileges in schema public grant all on tables to anon, authenticated;
@@ -659,6 +683,40 @@ describe("test and attempt tables: closed to a signed-in student too", () => {
   });
 });
 
+describe("editor functions require a second factor", () => {
+  it("routes every editor RPC through the shared authorization gate", async () => {
+    const rows = await root(
+      `select p.proname as name, p.prosrc as body
+       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public'
+         and p.proname like 'editor_%'
+         and p.proname <> 'editor_require'`,
+    );
+    expect(rows.rows.length).toBeGreaterThan(0);
+    expect(
+      rows.rows.filter((row) => !String(row.body).includes("editor_require")),
+    ).toEqual([]);
+  });
+
+  it("refuses an editor at AAL1 and permits the same editor at AAL2", async () => {
+    await root("insert into public.editors (user_id) values ($1)", [ALICE]);
+    await expect(
+      student(ALICE)("select public.editor_list_tests() as out"),
+    ).rejects.toThrow("editor_mfa_required");
+    await expect(
+      editor(ALICE)("select public.editor_list_tests() as out"),
+    ).resolves.toBeDefined();
+  });
+});
+
+describe("student data functions remain AAL1", () => {
+  it("does not require MFA for a student's own progress data", async () => {
+    await expect(
+      student(ALICE)("select public.my_section_progress() as out"),
+    ).resolves.toBeDefined();
+  });
+});
+
 describe("student A's attempt against student B", () => {
   const alice = student(ALICE);
   const bob = student(BOB);
@@ -671,7 +729,7 @@ describe("student A's attempt against student B", () => {
     const calls = [
       "select public.get_attempt($1) as out",
       "select public.submit_attempt($1) as out",
-      'select public.save_answers($1, \'[{"position":0,"chosen":1,"seq":1}]\'::jsonb) as out',
+      'select public.save_answers($1, \'[{"position":0,"chosen":1,"seq":1,"flagged":false,"baseRevision":0,"clientId":"30000000-0000-4000-8000-000000000013","operationId":"90000000-0000-4000-8000-000000000001"}]\'::jsonb) as out',
     ];
     for (const sql of calls)
       await expect(bob(sql, [id])).rejects.toThrow(/not_found/);
@@ -705,7 +763,7 @@ describe("student A's attempt against student B", () => {
     const mine = await startAs(alice);
     const theirs = await startAs(bob);
     await bob(
-      'select public.save_answers($1, \'[{"position":0,"chosen":3,"seq":1}]\'::jsonb) as out',
+      'select public.save_answers($1, \'[{"position":0,"chosen":3,"seq":1,"flagged":false,"baseRevision":0,"clientId":"30000000-0000-4000-8000-000000000014","operationId":"90000000-0000-4000-8000-000000000002"}]\'::jsonb) as out',
       [theirs.id],
     );
     const { rows } = await alice("select public.get_attempt($1) as out", [
@@ -737,7 +795,7 @@ describe("answer keys never reach a student before the attempt is over", () => {
   it("hides them in what a save returns", async () => {
     const { id } = await start();
     const { rows } = await alice(
-      'select public.save_answers($1, \'[{"position":0,"chosen":0,"seq":1}]\'::jsonb) as out',
+      'select public.save_answers($1, \'[{"position":0,"chosen":0,"seq":1,"flagged":false,"baseRevision":0,"clientId":"30000000-0000-4000-8000-000000000015","operationId":"90000000-0000-4000-8000-000000000003"}]\'::jsonb) as out',
       [id],
     );
     expect(JSON.stringify(rows[0]?.out)).not.toMatch(leak);

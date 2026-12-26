@@ -18,7 +18,7 @@ export default function NotFound() {
       <section className="entry-card" aria-labelledby="missing-title">
         <h1 id="missing-title">Page not found</h1>
         <p>There is no page at this address. It may have moved.</p>
-        <Link className="entry-email" href="/sample">
+        <Link className="entry-email" href="/sample" prefetch={false}>
           Try the sample test
         </Link>
         <p className="entry-back">

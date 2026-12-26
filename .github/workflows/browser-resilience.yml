@@ -1,0 +1,89 @@
+﻿name: Browser resilience
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-resilience-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mock-resilience:
+    name: 100-question mock, keyboard and network resilience
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Confirm headless Chrome is available
+        shell: pwsh
+        run: |
+          $chrome = Join-Path $env:ProgramFiles 'Google/Chrome/Application/chrome.exe'
+          if (-not (Test-Path $chrome)) {
+            choco install googlechrome -y --no-progress
+          }
+          if (-not (Test-Path $chrome)) {
+            throw "Chrome was not found at $chrome"
+          }
+
+      - name: Install web dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Build production app
+        working-directory: web
+        run: npm run build
+
+      - name: Start production server
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'cmat-next.log'
+          $errorLog = Join-Path $env:RUNNER_TEMP 'cmat-next-error.log'
+          $server = Start-Process -FilePath 'npm.cmd' `
+            -ArgumentList @('run', 'start', '--', '--hostname', '127.0.0.1', '--port', '3100') `
+            -WorkingDirectory (Join-Path $env:GITHUB_WORKSPACE 'web') `
+            -PassThru -WindowStyle Hidden `
+            -RedirectStandardOutput $log -RedirectStandardError $errorLog
+          "CMAT_NEXT_PID=$($server.Id)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $ready = $false
+          for ($i = 0; $i -lt 60; $i++) {
+            try {
+              $response = Invoke-WebRequest -Uri 'http://127.0.0.1:3100/tests' -TimeoutSec 2 -UseBasicParsing
+              if ($response.StatusCode -eq 200) { $ready = $true; break }
+            } catch {}
+            Start-Sleep -Seconds 1
+          }
+          if (-not $ready) {
+            if (Test-Path $log) { Get-Content $log }
+            if (Test-Path $errorLog) { Get-Content $errorLog }
+            throw 'The production server did not become ready on port 3100.'
+          }
+
+      - name: Run 100-question mock and keyboard checks
+        run: node tools/t052-mock-checks.mjs
+        env:
+          BASE: http://127.0.0.1:3100
+
+      - name: Run two-tab and network-drop resilience checks
+        run: node tools/t055-resilience-checks.mjs
+        env:
+          BASE: http://127.0.0.1:3100
+
+      - name: Stop production server
+        if: always()
+        shell: pwsh
+        run: |
+          if ($env:CMAT_NEXT_PID) {
+            & taskkill.exe /PID $env:CMAT_NEXT_PID /T /F 2>$null | Out-Null
+          }

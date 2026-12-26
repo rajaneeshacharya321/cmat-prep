@@ -5,6 +5,7 @@ import { Source_Serif_4 } from "next/font/google";
 const sourceSerif = Source_Serif_4({
   variable: "--font-source-serif",
   subsets: ["latin"],
+  preload: false,
 });
 
 // "contents": the wrapper only carries the font variable and takes no box.

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { signInHref } from "@/lib/after-sign-in";
-import { errorMessage } from "@/lib/exam-screen";
+import { errorMessage, isRetryableProblem } from "@/lib/exam-screen";
 
 export function Problem({
   code,
@@ -22,9 +22,11 @@ export function Problem({
           <Link href={signInHref(path)}>Sign in</Link>
         ) : null}
         {code === "accounts_off" ? (
-          <Link href="/sample">Try the sample test</Link>
+          <Link href="/sample" prefetch={false}>
+            Try the sample test
+          </Link>
         ) : null}
-        {onRetry && code !== "accounts_off" ? (
+        {onRetry && isRetryableProblem(code) ? (
           <button type="button" onClick={onRetry}>
             Try again
           </button>

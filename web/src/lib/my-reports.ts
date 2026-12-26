@@ -84,15 +84,43 @@ export async function listMyReports(
     : { status: 200, body: { items } };
 }
 
+// What the screen can know about the list. Only "not_set_up" (the database has
+// not had its migration yet, T-580) is worth a sentence: signed out, accounts
+// off and offline stay silent, because the history list on the same page
+// already says so.
+export type MyReportsState =
+  | { kind: "items"; items: MyReport[] }
+  | { kind: "not_set_up" }
+  | { kind: "none" };
+
+export const MY_REPORTS_NOT_SET_UP =
+  "Your reports cannot be listed yet: this part of the site is not set up yet.";
+
+export async function loadMyReports(
+  fetcher: typeof fetch = timedFetch,
+): Promise<MyReportsState> {
+  try {
+    const response = await fetcher("/api/reports", { cache: "no-store" });
+    if (response.status === 503) {
+      const body = (await response.json().catch(() => null)) as {
+        error?: unknown;
+      } | null;
+      return body?.error === "not_set_up"
+        ? { kind: "not_set_up" }
+        : { kind: "none" };
+    }
+    if (!response.ok) return { kind: "none" };
+    const items = parseMyReports(await response.json());
+    return items === null ? { kind: "none" } : { kind: "items", items };
+  } catch {
+    return { kind: "none" };
+  }
+}
+
 // null when the list cannot be shown (signed out, accounts off, offline).
 export async function fetchMyReports(
   fetcher: typeof fetch = timedFetch,
 ): Promise<MyReport[] | null> {
-  try {
-    const response = await fetcher("/api/reports", { cache: "no-store" });
-    if (!response.ok) return null;
-    return parseMyReports(await response.json());
-  } catch {
-    return null;
-  }
+  const state = await loadMyReports(fetcher);
+  return state.kind === "items" ? state.items : null;
 }

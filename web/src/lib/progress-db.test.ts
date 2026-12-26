@@ -8,7 +8,8 @@ import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { getProgress, parseProgress, type Progress } from "./progress-api";
+import { getProgress } from "./progress-api";
+import type { ProgressSection } from "./progress-contract";
 
 const ALICE = "00000000-0000-0000-0000-00000000000a";
 const BOB = "00000000-0000-0000-0000-00000000000b";
@@ -38,15 +39,12 @@ async function call<T>(
 }
 
 async function progress(user: string) {
-  const value = parseProgress(
-    await call<Progress>(
-      "authenticated",
-      user,
-      "select public.my_section_progress() as out",
-    ),
+  const value = await call<{ attempts: number; sections: ProgressSection[] }>(
+    "authenticated",
+    user,
+    "select public.my_section_progress() as out",
   );
-  expect(value).not.toBeNull();
-  return value as Progress;
+  return value;
 }
 
 // Attempt n of Alice ends on day n: 2 verbal questions with n <= 2 right, and
@@ -139,17 +137,88 @@ describe("my_section_progress", () => {
 });
 
 describe("getProgress", () => {
-  const ask = async (data: unknown, error: unknown = null) =>
-    (
-      await getProgress({
-        rpc: async () => ({ data, error }),
-      } as unknown as Parameters<typeof getProgress>[0])
-    ).status;
+  const request = async (
+    sectionData: unknown,
+    timingData: unknown,
+    error: unknown = null,
+    errorName?: string,
+  ) =>
+    getProgress({
+      rpc: async (name: string) => ({
+        data: name === "my_section_progress" ? sectionData : timingData,
+        error: errorName === name ? error : null,
+      }),
+    } as unknown as Parameters<typeof getProgress>[0]);
+  const ask = async (
+    sectionData: unknown,
+    timingData: unknown,
+    error: unknown = null,
+    errorName?: string,
+  ) => (await request(sectionData, timingData, error, errorName)).status;
 
   it("maps faults and keeps a readable answer", async () => {
-    expect(await ask({ attempts: 0, sections: [] })).toBe(200);
-    expect(await ask(null, { code: "42501" })).toBe(401);
-    expect(await ask(null, { message: "boom" })).toBe(502);
-    expect(await ask({ attempts: -1, sections: [] })).toBe(502);
+    const timing = {
+      timedQuestions: 0,
+      totalSeconds: 0,
+      averageSeconds: null,
+      sections: [],
+    };
+    expect(await ask({ attempts: 0, sections: [] }, timing)).toBe(200);
+    expect(
+      await ask(null, timing, { code: "42501" }, "my_section_progress"),
+    ).toBe(401);
+    expect(
+      await ask(
+        { attempts: 0, sections: [] },
+        null,
+        { code: "42501" },
+        "my_section_timing",
+      ),
+    ).toBe(401);
+    expect(
+      await ask(null, timing, { message: "boom" }, "my_section_progress"),
+    ).toBe(502);
+    expect(await ask({ attempts: -1, sections: [] }, timing)).toBe(502);
+    expect(
+      await ask({ attempts: 0, sections: [] }, { timedQuestions: -1 }),
+    ).toBe(502);
+  });
+
+  it("returns validated section accuracy and timing together", async () => {
+    const timing = {
+      timedQuestions: 2,
+      totalSeconds: 90,
+      averageSeconds: 45,
+      sections: [
+        {
+          section: "Verbal Ability",
+          timedQuestions: 2,
+          totalSeconds: 90,
+          averageSeconds: 45,
+        },
+      ],
+    };
+    await expect(
+      request(
+        {
+          attempts: 1,
+          sections: [
+            {
+              section: "Verbal Ability",
+              total: 2,
+              correct: 1,
+              wrong: 1,
+              blank: 0,
+              recentTotal: 2,
+              recentCorrect: 1,
+            },
+          ],
+        },
+        timing,
+      ),
+    ).resolves.toMatchObject({
+      status: 200,
+      body: { attempts: 1, timing },
+    });
   });
 });

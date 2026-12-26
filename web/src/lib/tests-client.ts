@@ -1,7 +1,8 @@
 // Browser side of GET /api/tests (queue task t70). No UI here. The answer is
 // checked with the same parser as the server.
 
-import { parseTestList, type TestList } from "./tests-api";
+import type { TestList } from "./tests-api";
+import { parseTestPageState } from "./tests-page-state";
 import { timedFetch } from "./timed-fetch";
 
 export class TestsError extends Error {
@@ -14,9 +15,11 @@ export class TestsError extends Error {
   }
 
   // Worth another try: no connection, too many requests, or a server fault.
-  // accounts_off (503) stays off until the site is set up, so it is not.
+  // accounts_off and not_set_up (503) need an owner-side setup step, not retries.
   get retryable(): boolean {
-    if (this.code === "accounts_off") return false;
+    if (this.code === "accounts_off" || this.code === "not_set_up") {
+      return false;
+    }
     return this.status === 0 || this.status === 429 || this.status >= 500;
   }
 }
@@ -32,14 +35,8 @@ export async function fetchTests(
   }
 
   const body: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
-    const code = (body as { error?: unknown } | null)?.error;
-    throw new TestsError(
-      typeof code === "string" ? code : "server_error",
-      response.status,
-    );
-  }
-  const list = parseTestList(body);
-  if (list === null) throw new TestsError("server_error", response.status);
-  return list;
+  const state = parseTestPageState(response.status, body);
+  if (state.error) throw new TestsError(state.error, response.status);
+  if (!state.list) throw new TestsError("server_error", response.status);
+  return state.list;
 }

@@ -17,6 +17,7 @@ function question(
     seq: 0,
     correct: 0,
     ...extra,
+    revision: extra.revision ?? 0,
   };
 }
 
@@ -33,6 +34,8 @@ function view(
     endsAt: "",
     serverNow: "",
     timingTracked: false,
+    currentPosition: 0,
+    positionRevision: 0,
     questions,
     result: null,
   };

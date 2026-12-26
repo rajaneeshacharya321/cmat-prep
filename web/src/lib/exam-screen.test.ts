@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   errorMessage,
   formatClock,
+  isRetryableProblem,
   parseExplanation,
   parseTyped,
 } from "./exam-screen";
@@ -37,7 +38,15 @@ describe("test screen helpers", () => {
 
   it("has words for every failure", () => {
     expect(errorMessage("not_signed_in")).toContain("Sign in");
+    expect(errorMessage("not_set_up")).toContain("not set up yet");
     expect(errorMessage("test_expired")).toContain("being updated");
     expect(errorMessage("anything_else")).toContain("went wrong");
+  });
+
+  it("does not offer retries for owner-side setup gaps", () => {
+    expect(isRetryableProblem("accounts_off")).toBe(false);
+    expect(isRetryableProblem("not_set_up")).toBe(false);
+    expect(isRetryableProblem("offline")).toBe(true);
+    expect(isRetryableProblem("server_error")).toBe(true);
   });
 });

@@ -12,6 +12,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 const ALICE = "00000000-0000-0000-0000-00000000000a";
 const BOB = "00000000-0000-0000-0000-00000000000b";
 const TEST = "10000000-0000-0000-0000-000000000001";
+const CLIENT = "30000000-0000-4000-8000-00000000000e";
+let opCounter = 1;
+const nextOp = () =>
+  `50000000-0000-4000-8000-${String(opCounter++).padStart(12, "0")}`;
 const folder = fileURLToPath(
   new URL("../../../supabase/migrations/", import.meta.url),
 );
@@ -69,7 +73,20 @@ const save = (uid: string, id: string, answers: unknown) =>
   student<{ saved: boolean; status: string }>(
     uid,
     "select public.save_answers($1, $2::jsonb) as out",
-    [id, JSON.stringify(answers)],
+    [
+      id,
+      JSON.stringify(
+        Array.isArray(answers)
+          ? answers.map((raw) => ({
+              ...(raw as Record<string, unknown>),
+              flagged: (raw as Record<string, unknown>).flagged ?? false,
+              baseRevision: 0,
+              clientId: CLIENT,
+              operationId: nextOp(),
+            }))
+          : answers,
+      ),
+    ],
   );
 const submit = (uid: string, id: string) =>
   student<View>(uid, "select public.submit_attempt($1) as out", [id]);
@@ -256,7 +273,7 @@ describe("what the student sees afterwards", () => {
     expect(view.result?.correct).toBe(1);
     expect(view.questions[0]).toMatchObject({ correct: 0 });
     expect(await save(ALICE, id, [{ position: 1, chosen: 1, seq: 2 }])).toEqual(
-      { saved: false, status: "expired" },
+      { saved: false, status: "expired", accepted: [], conflicts: [] },
     );
     // the late save changed nothing
     expect((await get(ALICE, id)).result?.correct).toBe(1);

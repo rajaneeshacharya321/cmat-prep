@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
+vi.mock("@/lib/supabase/server", () => ({
+  createServerAuthClient: async () => ({ rpc }),
+}));
+
 import { POST as startRoute } from "@/app/api/attempts/route";
 import { POST as submitRoute } from "@/app/api/attempts/[id]/submit/route";
+import { POST as positionRoute } from "@/app/api/attempts/[id]/position/route";
 import {
   guardStart,
   guardSubmit,
@@ -33,6 +39,7 @@ function post(
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
 
 beforeEach(() => {
+  rpc.mockReset();
   // No keys: the site is a guest desk and the routes answer 503.
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "");
@@ -40,6 +47,97 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+});
+
+describe("POST /api/attempts/[id]/position schema readiness", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  const configured = () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://abcdefgh.supabase.co");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_xyz");
+  };
+  const position = () =>
+    post(
+      `/api/attempts/${id}/position`,
+      ip(),
+      JSON.stringify({ position: 1 }),
+      { "content-type": "application/json" },
+    );
+  const params = { params: Promise.resolve({ id }) };
+
+  it.each(["PGRST202", "PGRST204", "42703"])(
+    "answers 503 not_set_up when the position RPC schema is missing (%s)",
+    async (code) => {
+      configured();
+      rpc.mockResolvedValue({
+        data: null,
+        error: { code, message: "internal schema detail must not escape" },
+      });
+      const response = await positionRoute(position(), params);
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({ error: "not_set_up" });
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+    },
+  );
+
+  it("preserves the signed-out response rather than calling it a setup problem", async () => {
+    configured();
+    rpc.mockResolvedValue({
+      data: null,
+      error: { code: "42501", message: "permission denied" },
+    });
+    const response = await positionRoute(position(), params);
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "not_signed_in" });
+  });
+
+  it("preserves an unclassified network failure as a generic 502", async () => {
+    configured();
+    rpc.mockResolvedValue({
+      data: null,
+      error: { code: "ECONNRESET", message: "connection reset" },
+    });
+    const response = await positionRoute(position(), params);
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ error: "server_error" });
+  });
+
+  it("returns a valid attempt view when the position RPC succeeds", async () => {
+    configured();
+    rpc.mockResolvedValue({
+      data: {
+        id,
+        test: "mock-1",
+        title: "Mock 1",
+        status: "in_progress",
+        startedAt: "2026-12-25T10:00:00.000Z",
+        endsAt: "2026-12-25T11:00:00.000Z",
+        serverNow: "2026-12-25T10:01:00.000Z",
+        currentPosition: 1,
+        positionRevision: 1,
+        questions: [
+          {
+            position: 0,
+            section: "Verbal",
+            stem: "Choose the best word.",
+            options: ["A", "B", "C", "D"],
+            chosen: null,
+            flagged: false,
+            seq: 0,
+          },
+        ],
+        result: null,
+      },
+      error: null,
+    });
+    const response = await positionRoute(position(), params);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      id,
+      status: "in_progress",
+      currentPosition: 1,
+      positionRevision: 1,
+    });
+  });
 });
 
 describe("POST /api/attempts guards", () => {
@@ -76,9 +174,9 @@ describe("POST /api/attempts guards", () => {
     expect(res.status).toBe(413);
   });
 
-  it("answers 429 with Retry-After after 30 starts a minute", async () => {
+  it("answers 429 with Retry-After after 300 starts a minute", async () => {
     const address = ip();
-    for (let i = 0; i < 30; i += 1) {
+    for (let i = 0; i < 300; i += 1) {
       const res = await startRoute(post("/api/attempts", address, "{}"));
       expect(res.status).toBe(503);
     }
@@ -92,7 +190,7 @@ describe("POST /api/attempts guards", () => {
 
   it("limits one address without touching another", async () => {
     const busy = ip();
-    for (let i = 0; i < 31; i += 1) {
+    for (let i = 0; i < 301; i += 1) {
       await startRoute(post("/api/attempts", busy, "{}"));
     }
     const other = await startRoute(post("/api/attempts", ip(), "{}"));

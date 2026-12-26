@@ -219,6 +219,44 @@
 .desk .day[data-today="true"] small {
   color: var(--pen);
 }
+.desk .week-accuracy {
+  margin-top: 14px;
+}
+.desk .week-accuracy ul {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.desk .week-accuracy li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 0.78rem;
+}
+.desk .week-accuracy li > span {
+  font-weight: 700;
+}
+.desk .week-accuracy li > small {
+  font-size: 0.72rem;
+  text-align: right;
+  opacity: 0.75;
+}
+.desk .week-accuracy-track {
+  grid-column: 1 / -1;
+  height: 7px;
+  overflow: hidden;
+  border: 1px solid var(--print);
+  border-radius: 999px;
+  background: #f5eee3;
+}
+.desk .week-accuracy-track span {
+  display: block;
+  height: 100%;
+  background: var(--pen);
+}
 .desk .weak {
   display: grid;
   grid-template-columns: 1fr auto;

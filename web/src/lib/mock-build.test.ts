@@ -89,4 +89,39 @@ describe("buildMock", () => {
     expect(mock.sections[0]).toMatchObject({ questions: 3, missing: 0 });
     expect(mock.sections[1]).toMatchObject({ recordIds: [], missing: 2 });
   });
+
+  it("finds an exact whole-set combination after the first-fit choice leaves a gap", () => {
+    const fourQuestions: MockFormat = {
+      ...mockFormat,
+      sections: [{ id: "verbal", name: "Verbal", questions: 4 }],
+    };
+    const pool = [
+      record("set-3", {
+        type: "passage_set",
+        questions: [{}, {}, {}],
+      }),
+      record("set-2a", {
+        type: "passage_set",
+        questions: [{}, {}],
+      }),
+      record("set-2b", {
+        type: "passage_set",
+        questions: [{}, {}],
+      }),
+    ];
+
+    // Seed 1 orders these 3, 2, 2: the first-fit pass takes 3 and leaves 1.
+    // The fallback must discover that the two smaller whole sets fill 4.
+    const mock = buildMock(fourQuestions, pool, 1, today);
+
+    expect(mock.complete).toBe(true);
+    expect(mock.sections).toEqual([
+      {
+        id: "verbal",
+        recordIds: ["set-2a", "set-2b"],
+        questions: 4,
+        missing: 0,
+      },
+    ]);
+  });
 });

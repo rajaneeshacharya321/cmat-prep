@@ -89,7 +89,7 @@ const check = (
 ) => lowPairs(name, pick(tokens, pairs), pairs);
 
 // Pairs below 4.5:1 today. Colours need the owner's OK (docs/T-076-contrast.md).
-const KNOWN_LOW: string[] = ["light --muted-foreground on --muted 4.34"];
+const KNOWN_LOW: string[] = [];
 
 function lowPairs(
   name: string,
